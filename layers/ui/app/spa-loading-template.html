@@ -1,0 +1,52 @@
+<style>
+  html,
+  body {
+    margin: 0;
+    background: #fff;
+  }
+  html[data-theme='cerunite-dark'],
+  html[data-theme='cerunite-dark'] body {
+    background: #1c282c;
+  }
+  .bootstrap-screen {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100dvh;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 24px;
+    background: #fff;
+    color: #526c70;
+  }
+  .bootstrap-spinner {
+    display: block;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 2px solid #e3e9e8;
+    border-top-color: #708386;
+    border-radius: 50%;
+    animation: bootstrap-spin 0.8s linear infinite;
+  }
+  [data-theme='cerunite-dark'] .bootstrap-screen {
+    background: #1c282c;
+    color: #a4b8bb;
+  }
+  [data-theme='cerunite-dark'] .bootstrap-spinner {
+    border-color: #3b5056;
+    border-top-color: #a4b8bb;
+  }
+  @keyframes bootstrap-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bootstrap-spinner {
+      animation: none;
+    }
+  }
+</style>
+<div class="bootstrap-screen" role="status" aria-label="Loading">
+  <span class="bootstrap-spinner" aria-hidden="true"></span>
+</div>

@@ -1,0 +1,4 @@
+{
+  "extends": "./apps/account/tsconfig.json",
+  "include": ["vitest.config.ts"]
+}

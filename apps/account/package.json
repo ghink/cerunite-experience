@@ -1,0 +1,10 @@
+{
+  "name": "@cerunite/account",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --host 0.0.0.0 --port 3000",
+    "generate": "nuxt generate",
+    "typecheck": "nuxt typecheck"
+  }
+}

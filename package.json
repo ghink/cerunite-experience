@@ -1,0 +1,57 @@
+{
+  "name": "cerunite-frontend",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev:account": "pnpm --filter @cerunite/account dev",
+    "generate": "pnpm -r generate && node scripts/verify-static.mjs",
+    "generate:template": "NUXT_PUBLIC_API_BASE=__CERUNITE_API_ORIGIN__ pnpm -r generate && node scripts/verify-static.mjs --template",
+    "generate:local": "pnpm -r generate && node scripts/verify-static.mjs --local",
+    "verify:static": "node scripts/verify-static.mjs",
+    "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.tools.json",
+    "format": "prettier --write apps layers scripts package.json pnpm-workspace.yaml vitest.config.ts eslint.config.js tsconfig.tools.json",
+    "format:check": "prettier --check apps layers scripts package.json pnpm-workspace.yaml vitest.config.ts eslint.config.js tsconfig.tools.json",
+    "test:i18n": "node --test scripts/i18n.test.mjs",
+    "test:bootstrap": "node --test scripts/bootstrap.test.mjs",
+    "test:profile": "vitest run apps/account/tests/nuxt/profile-fields.spec.ts",
+    "test:toast": "node --test scripts/toasts.test.mjs",
+    "test:theme": "node --test scripts/theme.test.mjs",
+    "test:logic": "node --test scripts/*.test.mjs",
+    "test:components": "vitest run",
+    "test:browser": "node scripts/browser-regressions.mjs",
+    "test": "pnpm test:logic && pnpm test:components",
+    "lint": "pnpm --filter @cerunite/account exec nuxt prepare && eslint .",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check"
+  },
+  "dependencies": {
+    "@cerunite/sdk": "link:../cerunite-sdk-ts",
+    "@simplewebauthn/browser": "^13.2.2",
+    "qrcode": "^1.5.4",
+    "vue": "^3.5.22",
+    "vue-router": "5.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@nuxt/test-utils": "4.4.0",
+    "@tailwindcss/vite": "^4.1.14",
+    "@types/qrcode": "^1.5.5",
+    "@vue/test-utils": "2.6.0",
+    "daisyui": "^5.3.7",
+    "eslint": "^9.39.4",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-vue": "^10.13.0",
+    "happy-dom": "21.0.4",
+    "nuxt": "^4.1.3",
+    "prettier": "^3.9.10",
+    "tailwindcss": "^4.1.14",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.0",
+    "vue-eslint-parser": "^10.4.2",
+    "vue-tsc": "^3.1.1"
+  }
+}

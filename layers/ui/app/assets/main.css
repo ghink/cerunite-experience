@@ -1,0 +1,411 @@
+@import 'tailwindcss';
+@source "../../../../apps";
+@source "../";
+@plugin "daisyui" {
+  themes: false;
+}
+@plugin "daisyui/theme" {
+  name: 'cerunite';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f6f6;
+  --color-base-300: #e3e9e8;
+  --color-base-content: #223b40;
+  --color-primary: #0d6668;
+  --color-primary-content: #ffffff;
+  --color-secondary: #d3e9e4;
+  --color-secondary-content: #165651;
+  --color-accent: #dca76d;
+  --color-accent-content: #30291f;
+  --color-neutral: #1c393d;
+  --color-neutral-content: #ffffff;
+  --color-info: #377a9c;
+  --color-info-content: #ffffff;
+  --color-success: #257456;
+  --color-success-content: #ffffff;
+  --color-warning: #8b570c;
+  --color-warning-content: #ffffff;
+  --color-error: #bd4545;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.65rem;
+  --radius-box: 1.2rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+@plugin "daisyui/theme" {
+  name: 'cerunite-dark';
+  color-scheme: dark;
+  --color-base-100: #1c282c;
+  --color-base-200: #243237;
+  --color-base-300: #3b5056;
+  --color-base-content: #e0ebeb;
+  --color-primary: #80d4c8;
+  --color-primary-content: #092f30;
+  --color-secondary: #304d48;
+  --color-secondary-content: #c5ebe2;
+  --color-accent: #dfb887;
+  --color-accent-content: #322414;
+  --color-neutral: #34494e;
+  --color-neutral-content: #e0ebeb;
+  --color-info: #92c5ed;
+  --color-info-content: #102e40;
+  --color-success: #8cd4ad;
+  --color-success-content: #123727;
+  --color-warning: #edc286;
+  --color-warning-content: #3c2a0f;
+  --color-error: #ffa7aa;
+  --color-error-content: #471c22;
+}
+/* 第一方层位于 daisyUI 组件之上，Tailwind 实用工具之下 */
+@layer utilities {
+  @layer daisyui, elements, components;
+}
+/* 通用类、作用域组件 CSS 以及原生控件共享的语义表面令牌 */
+@theme inline {
+  --color-muted: var(--ui-muted);
+  --color-error-soft: var(--ui-error-soft);
+  --color-warning-soft: var(--ui-warning-soft);
+  --color-success-soft: var(--ui-success-soft);
+}
+:root {
+  --ui-canvas: #f5f7f7;
+  --ui-muted: #5e7377;
+  --ui-topbar: #ffffffed;
+  --ui-selection: #eaf3ef;
+  --ui-error-soft: #fff1f2;
+  --ui-error-border: #f4b8bf;
+  --ui-success-soft: #eaf4ee;
+  --ui-success-border: #bbdfc7;
+  --ui-warning-soft: #fff4e3;
+  --ui-info-soft: #edf4ff;
+  --ui-violet-soft: #f2effd;
+  --ui-violet: #7953b7;
+  --ui-shadow: #1632331f;
+}
+[data-theme='cerunite-dark'] {
+  --ui-canvas: #141d20;
+  --ui-muted: #a4b8bb;
+  --ui-topbar: #1c282ced;
+  --ui-selection: #2c4442;
+  --ui-error-soft: #432a31;
+  --ui-error-border: #7e4b55;
+  --ui-success-soft: #213d33;
+  --ui-success-border: #3c6c54;
+  --ui-warning-soft: #403624;
+  --ui-info-soft: #253a4c;
+  --ui-violet-soft: #37304c;
+  --ui-violet: #c9b2f2;
+  --ui-shadow: #0000004d;
+}
+/* 文档的默认值和原生元素行为 */
+@layer utilities.elements {
+  :root {
+    font-family:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      'PingFang SC',
+      'Microsoft YaHei',
+      sans-serif;
+    font-synthesis: none;
+  }
+  html,
+  body,
+  #__nuxt {
+    min-height: 100%;
+    background: var(--ui-canvas);
+  }
+  body {
+    margin: 0;
+    background: var(--ui-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.035em;
+  }
+}
+/* 语义组件类 */
+@layer utilities.components {
+  .bootstrap-screen {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100dvh;
+    place-items: center;
+    box-sizing: border-box;
+    padding: 24px;
+    background: var(--color-base-100);
+    color: var(--ui-muted);
+  }
+  .bootstrap-spinner {
+    display: block;
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    border: 2px solid var(--color-base-300);
+    border-top-color: var(--ui-muted);
+    border-radius: 50%;
+    animation: bootstrap-spin 0.8s linear infinite;
+  }
+  .bootstrap-enter-active,
+  .bootstrap-leave-active {
+    transition: opacity 180ms ease;
+  }
+  .bootstrap-enter-from,
+  .bootstrap-leave-to {
+    opacity: 0;
+  }
+  .btn {
+    font-weight: 550;
+    box-shadow: none;
+  }
+  .btn-primary {
+    border-color: transparent;
+  }
+  .btn-ghost {
+    color: var(--ui-muted);
+  }
+  .input,
+  .textarea,
+  .select {
+    min-width: 0;
+    width: 100%;
+    background: var(--color-base-100);
+  }
+  .input,
+  .select {
+    min-height: 3rem;
+  }
+  /* 为绝对定位的原生日历指示器保留 daisyUI 提供的空间 */
+  input.input:is([type='date'], [type='datetime-local'], [type='time']) {
+    padding-inline-end: 2.75rem;
+  }
+  input.input:is([type='date'], [type='datetime-local'], [type='time'])::-webkit-datetime-edit {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .field {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+  .grid > .field {
+    min-width: 0;
+  }
+  @supports (grid-template-rows: subgrid) {
+    @media (min-width: 640px) {
+      .field-grid > .field {
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+      }
+      .field-grid > .field-action {
+        grid-row: span 2;
+      }
+      .field-grid:has(> .field > small) > .field {
+        grid-row: span 3;
+      }
+    }
+  }
+  .field small {
+    font-weight: 400;
+    color: var(--ui-muted);
+    line-height: 1.6;
+  }
+  .panel {
+    background: var(--color-base-100);
+    border: 1px solid var(--color-base-300);
+    border-radius: 1.25rem;
+  }
+  .eyebrow {
+    color: var(--ui-muted);
+    font-size: 0.7rem;
+    letter-spacing: 0.17em;
+    font-weight: 650;
+    text-transform: uppercase;
+  }
+  .muted {
+    color: var(--ui-muted);
+  }
+  .page-title {
+    font-size: clamp(1.65rem, 3vw, 2.15rem);
+    line-height: 1.3;
+    font-weight: 650;
+  }
+  .page-subtitle {
+    margin-top: 0.65rem;
+    font-size: 0.925rem;
+    color: var(--ui-muted);
+    line-height: 1.8;
+  }
+  .section-title {
+    font-size: 1.05rem;
+    font-weight: 650;
+  }
+  .data-table {
+    width: 100%;
+    font-size: 0.85rem;
+    text-align: left;
+  }
+  .data-table th {
+    font-size: 0.73rem;
+    font-weight: 550;
+    color: var(--ui-muted);
+    background: var(--color-base-200);
+    padding: 1rem 1.25rem;
+  }
+  .data-table td {
+    padding: 1.2rem 1.25rem;
+    border-top: 1px solid var(--color-base-300);
+  }
+  .empty-state {
+    padding: 3.5rem 1.5rem;
+    text-align: center;
+    color: var(--ui-muted);
+    font-size: 0.9rem;
+    line-height: 1.8;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 100px;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.7rem;
+    font-weight: 550;
+    background: var(--ui-success-soft);
+    color: var(--color-success);
+  }
+  .pill-off {
+    background: var(--color-base-200);
+    color: var(--ui-muted);
+  }
+  .pill-danger {
+    background: var(--ui-error-soft);
+    color: var(--color-error);
+  }
+  .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .reveal {
+    animation: reveal 0.3s ease-out both;
+  }
+  /* 浮动反馈位于流程之外，忽略其卡片之外的指针输入，并遵守安全区域 */
+  .feedback-toasts {
+    position: fixed;
+    z-index: 10000;
+    inset-block-start: max(1rem, env(safe-area-inset-top));
+    inset-inline-end: max(1rem, env(safe-area-inset-right));
+    width: min(26rem, calc(100vw - 2rem));
+    pointer-events: none;
+  }
+  .feedback-toast-stack {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .feedback-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid;
+    border-radius: 1rem;
+    box-shadow: 0 8px 30px var(--ui-shadow);
+    font-size: 0.875rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    pointer-events: auto;
+  }
+  .feedback-toast-error {
+    color: var(--color-error);
+    border-color: var(--ui-error-border);
+    background: var(--ui-error-soft);
+  }
+  .feedback-toast-success {
+    color: var(--color-success);
+    border-color: var(--ui-success-border);
+    background: var(--ui-success-soft);
+  }
+  .feedback-toast-close {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    margin: -0.25rem -0.25rem -0.25rem 0;
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+  .feedback-toast-close:hover {
+    background: var(--ui-selection);
+  }
+  .feedback-toast-close:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .feedback-toast-enter-active,
+  .feedback-toast-leave-active,
+  .feedback-toast-move {
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease;
+  }
+  .feedback-toast-enter-from,
+  .feedback-toast-leave-to {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  .feedback-toast-leave-active {
+    position: absolute;
+    width: 100%;
+  }
+}
+@keyframes bootstrap-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 减少运动偏好适用于所有元素，包括分层和范围样式 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

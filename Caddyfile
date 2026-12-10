@@ -1,0 +1,26 @@
+(document_headers) {
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy no-referrer
+	header X-Frame-Options DENY
+}
+
+:80 {
+	root * /srv
+	encode zstd gzip
+	import document_headers
+	@assets path /_nuxt/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html not path /_nuxt/* /favicon.svg /robots.txt
+	header @html Cache-Control "no-cache"
+	@userDetail path_regexp userDetail "^/admin/users/[a-z0-9]{12}/?$"
+	rewrite @userDetail /index.html
+	@clientDetail path_regexp clientDetail "^/admin/clients/cu_[a-z0-9]{12}/?$"
+	rewrite @clientDetail /index.html
+	file_server
+	handle_errors 404 {
+		import document_headers
+		header Cache-Control "no-cache"
+		rewrite * /404.html
+		file_server
+	}
+}
