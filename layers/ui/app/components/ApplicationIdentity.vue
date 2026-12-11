@@ -2,6 +2,7 @@
 /** 接收用于识别应用的名称和公共标识 */
 const props = defineProps<{
   dark?: boolean
+  heading?: 'h1' | 'h3'
   name: string
   nameI18n?: Record<string, string> | null
   branding?: {
@@ -31,7 +32,11 @@ const title = computed(
 )
 </script>
 <template>
-  <div class="flex min-w-0 items-center gap-3">
+  <component
+    :is="heading || 'div'"
+    class="flex min-w-0 items-center gap-3 font-semibold"
+    :class="heading ? 'text-2xl leading-tight' : 'text-sm'"
+  >
     <img
       v-if="logo && !failed"
       :src="logo"
@@ -45,6 +50,6 @@ const title = computed(
       class="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
       ><AppIcon name="grid" :size="24"
     /></span>
-    <span class="min-w-0 break-words text-sm font-semibold">{{ title }}</span>
-  </div>
+    <span class="min-w-0 wrap-anywhere">{{ title }}</span>
+  </component>
 </template>

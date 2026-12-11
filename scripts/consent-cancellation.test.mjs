@@ -47,11 +47,6 @@ test('the MFA and normal consent branches each render a shared cancellation cont
           /** 保留测试数据翻译关键词 */
           t: (value) => value,
         }),
-        /** 提供保留原语言的文本 */
-        useContentText: () => ({
-          /** 保留提供的内容值 */
-          text: (value) => value,
-        }),
 
         /** 提供显示的账号品牌 */
         useBranding: () => ({ name: vue.ref('Fixture') }),
@@ -89,7 +84,13 @@ test('the MFA and normal consent branches each render a shared cancellation cont
 
     // 渲染带有占位符子组件的页面
     const app = vue.createSSRApp(component)
-    for (const name of ['BrandMark', 'ApplicationIdentity', 'FormFeedback', 'AppIcon', 'NuxtLink'])
+    for (const name of [
+      'ApplicationIdentity',
+      'InteractionFailure',
+      'FormFeedback',
+      'AppIcon',
+      'NuxtLink',
+    ])
       app.component(name, {
         /** 渲染一个无用的占位元素 */
         render: () => vue.h('span'),

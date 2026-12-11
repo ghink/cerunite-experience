@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const { t } = useLocale()
-const { text: contentText } = useContentText()
 const { name: brand } = useBranding()
 definePageMeta({ layout: 'auth' })
 useHead(() => ({ title: t('ui.application_access') }))
@@ -110,26 +109,14 @@ async function decide(accept: boolean) {
 </script>
 <template>
   <div>
-    <p class="eyebrow mb-4">{{ brand }} · CONNECT</p>
-    <div class="mb-6 flex items-center gap-5">
-      <BrandMark compact /><span class="text-muted">······</span>
-      <ApplicationIdentity
-        v-if="interaction"
-        :name="interaction.client.name"
-        :name-i18n="interaction.client.name_i18n"
-        :branding="interaction.client.branding"
-      />
-    </div>
-    <h1 class="text-2xl font-semibold">
-      {{
-        contentText(
-          interaction?.client.branding?.display_name,
-          interaction?.client.branding?.display_name_i18n,
-        ) ||
-        contentText(interaction?.client.name, interaction?.client.name_i18n) ||
-        t('ui.application_access')
-      }}
-    </h1>
+    <ApplicationIdentity
+      v-if="interaction"
+      heading="h1"
+      :name="interaction.client.name || t('ui.application_access')"
+      :name-i18n="interaction.client.name_i18n"
+      :branding="interaction.client.branding"
+    />
+    <h1 v-else class="text-2xl font-semibold">{{ t('ui.application_access') }}</h1>
     <div v-if="interaction?.dynamic" class="panel mt-4 space-y-2 p-4 text-sm">
       <p class="font-semibold">
         {{ t('ui.this_application_has_not_been_registered_by_the_administrator') }}
@@ -138,8 +125,8 @@ async function decide(accept: boolean) {
       <p class="break-all font-mono font-semibold">{{ interaction.metadata_host }}</p>
       <p class="muted break-all text-xs">{{ interaction.client.client_id }}</p>
     </div>
-    <p v-if="interaction" class="muted mb-7 mt-3 text-sm leading-relaxed">
-      {{ t('ui.would_like_to_use_your_0_account_to_sign_in', { 0: brand }) }}
+    <p v-if="interaction" class="muted mb-6 mt-4 text-sm leading-relaxed">
+      {{ t('ui.review_application_permissions', { 0: brand }) }}
     </p>
     <div
       v-if="interaction?.client.branding?.terms_url || interaction?.client.branding?.privacy_url"
@@ -187,8 +174,8 @@ async function decide(accept: boolean) {
       >
     </div>
     <template v-else-if="interaction?.authenticated && !interaction.device"
-      ><ul class="mb-6 space-y-5">
-        <li v-for="scope in permissions" :key="scope.key" class="flex items-start gap-3">
+      ><ul v-if="permissions.length" class="mb-6 divide-y divide-base-300 border-y border-base-300">
+        <li v-for="scope in permissions" :key="scope.key" class="flex items-start gap-3 py-3">
           <AppIcon name="check" :size="18" class="mt-0.5 shrink-0 text-primary" />
           <div>
             <p class="text-sm font-medium">

@@ -1655,6 +1655,14 @@ async function auditLogReading() {
   )
 }
 
+/** 检查授权页只展示一次机构标志和应用名称，并在标题旁显示应用图标 */
+async function checkConsentBranding(applicationName) {
+  assert.equal(await evaluate(`document.querySelectorAll('main a[href="/"] img').length`), 1)
+  const content = await evaluate("document.querySelector('main').innerText")
+  assert.equal(content.split(applicationName).length - 1, 1)
+  assert.ok(await evaluate(`!!document.querySelector('h1 :is(img, svg)')`))
+}
+
 /** 验证授权同意，取消被替代的读取操作，并丢弃后期发生的变更结果 */
 async function consentQueries() {
   for (const page of ['authorize', 'device']) {
@@ -1676,6 +1684,7 @@ async function consentQueries() {
     )
     await until(`document.querySelector('h1')?.textContent.includes('${second}')`)
     assert.equal(await evaluate(checking), false)
+    if (page === 'authorize') await checkConsentBranding(second)
 
     const firstRead = heldMutation
     heldMutation = null

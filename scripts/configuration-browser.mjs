@@ -84,8 +84,8 @@ const application = {
   client_id: 'validation-client',
   name: 'Validation application',
   name_i18n: { fr: 'Application' },
-  kind: 'public',
-  application_type: 'spa',
+  kind: 'confidential',
+  application_type: 'traditional_web',
   redirect_uris: ['https://app.example.test/callback'],
   post_logout_redirect_uris: [],
   allowed_scopes: ['openid'],
@@ -376,6 +376,41 @@ async function applicationValidation() {
   assert.equal(await evaluate(`${field('name_i18n.fr')}.value`), 'Application')
 }
 
+/** 在桌面和手机上测量危险操作与语言编辑器中相邻控件的边界 */
+async function applicationControlLayout() {
+  const language = `document.querySelector('[data-validation-group~="branding.display_name"]')`
+  for (const width of [1440, 1024, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await send('Page.navigate', {
+      url: origin + '/admin/clients/validation-client?ui_locales=zh-CN',
+    })
+    await until(`${field('disabled')}?.getClientRects().length`)
+    const [rotate, remove] =
+      await evaluate(`Array.from(${field('disabled')}.closest('section').querySelectorAll('button'),
+      node => node.getBoundingClientRect().toJSON())`)
+    assert.equal(rotate.top, remove.top)
+    assert.equal(rotate.height, remove.height)
+    assert.ok(rotate.right < remove.left && remove.right <= width)
+
+    await press('品牌化')
+    await until(`${language}?.getClientRects().length`)
+    const [select, input, add] = await evaluate(`['select', 'input', 'button'].map(selector =>
+      ${language}.querySelector(selector).getBoundingClientRect().toJSON())`)
+    assert.equal(select.height, input.height)
+    assert.equal(input.height, add.height)
+    assert.equal(input.top, add.top)
+    assert.ok(input.right < add.left && add.right <= width)
+    if (width === 390) assert.ok(select.bottom < input.top)
+    else assert.equal(select.top, input.top)
+  }
+  await send('Emulation.clearDeviceMetricsOverride')
+}
+
 /** 验证模板语言选择、本地 JSON 错误以及延迟响应的草案保留情况 */
 async function messageValidation() {
   await send('Page.navigate', { url: origin + '/admin/messaging?ui_locales=en' })
@@ -540,6 +575,7 @@ try {
   await send('Runtime.enable')
   await send('Fetch.enable', { patterns: [{ urlPattern: apiOrigin + '/*' }] })
   await connectorConfiguration()
+  await applicationControlLayout()
   await applicationValidation()
   await logoutDeliveryHistory()
   await messageValidation()

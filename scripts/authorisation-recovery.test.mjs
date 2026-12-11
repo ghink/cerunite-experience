@@ -268,7 +268,6 @@ test('the failed authorisation view offers retry and the account centre without 
       InteractionFailure: failure,
       FormFeedback: textStandIn('p', 'error'),
       NuxtLink: linkStandIn(),
-      BrandMark: standIn('span'),
       ApplicationIdentity: standIn('span'),
       AppIcon: standIn('span'),
     },
@@ -277,7 +276,7 @@ test('the failed authorisation view offers retry and the account centre without 
   assert.match(html, /Authorisation request expired/)
   assert.match(html, /<button[^>]*>.*重试<\/button>/)
   assert.match(html, /<a[^>]*href="\/"[^>]*>前往账号中心<\/a>/)
-  assert.doesNotMatch(html, /希望使用你的/)
+  assert.doesNotMatch(html, /请确认以下权限/)
   assert.doesNotMatch(html, /同意并继续/)
 })
 

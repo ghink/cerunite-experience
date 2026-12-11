@@ -6,6 +6,7 @@ const selected = defineModel<string>({ required: true })
 /** 请求新的语言或移除选定的语言 */
 const emit = defineEmits<{ add: [tag: string]; remove: [tag: string] }>()
 const { t, locale } = useLocale()
+const errorID = useId()
 const tag = ref(''),
   error = ref('')
 /** 返回显示的选项标签 */
@@ -54,35 +55,40 @@ function add() {
 }
 </script>
 <template>
-  <div class="space-y-2">
-    <div class="flex flex-wrap items-end gap-2">
-      <label class="field min-w-48 flex-1"
+  <div class="@container space-y-2">
+    <div
+      class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 gap-y-3 @md:grid-cols-[repeat(2,minmax(0,1fr))_auto]"
+    >
+      <label class="field col-span-full @md:col-span-1"
         >{{ t('ui.editing_language') }}
         <select v-model="selected" class="select">
           <option v-for="value in locales" :key="value" :value="value">{{ label(value) }}</option>
         </select>
       </label>
-      <label class="field min-w-40 flex-1"
+      <label class="field"
         >{{ t('ui.add_language') }}
         <input
           v-model="tag"
           class="input"
+          :aria-invalid="error ? true : undefined"
+          :aria-describedby="error ? errorID : undefined"
           :placeholder="t('ui.e_g_ja_fr_pt_br')"
+          @input="error = ''"
           @keydown.enter.prevent="add"
         />
       </label>
-      <button type="button" class="btn btn-outline" :disabled="limitReached" @click="add">
+      <button type="button" class="btn btn-outline h-12" :disabled="limitReached" @click="add">
         {{ t('ui.add') }}
       </button>
-      <button
-        v-if="removable && selected !== 'default'"
-        type="button"
-        class="btn btn-ghost text-error"
-        @click="emit('remove', selected)"
-      >
-        {{ t('ui.remove_language') }}
-      </button>
     </div>
-    <p v-if="error" role="alert" class="text-xs text-error">{{ error }}</p>
+    <p v-if="error" :id="errorID" role="alert" class="text-xs text-error">{{ error }}</p>
+    <button
+      v-if="removable && selected !== 'default'"
+      type="button"
+      class="btn btn-ghost btn-sm text-error"
+      @click="emit('remove', selected)"
+    >
+      {{ t('ui.remove_language') }}
+    </button>
   </div>
 </template>

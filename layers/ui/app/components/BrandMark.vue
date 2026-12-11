@@ -2,8 +2,8 @@
 const { t } = useLocale()
 const { branding, name: brand } = useBranding()
 const { resolved } = useTheme()
-/** 选择实例品牌标志的对比度和尺寸 */
-const props = defineProps<{ light?: boolean; compact?: boolean }>()
+/** 选择适合当前背景的实例标志 */
+const props = defineProps<{ light?: boolean }>()
 const logo = computed(() =>
   props.light || resolved.value === 'dark'
     ? branding.value.brand_logo_light_url || branding.value.brand_logo_url
@@ -17,8 +17,7 @@ watch(logo, () => {
 <template>
   <NuxtLink
     to="/"
-    class="inline-flex w-fit min-w-0 items-center justify-center"
-    :class="compact ? 'max-w-[min(42px,100%)]' : 'max-w-[min(11rem,100%)]'"
+    class="inline-flex w-fit min-w-0 max-w-[min(11rem,100%)] items-center justify-center"
     :aria-label="t('ui.0_home', { 0: brand })"
     ><img
       v-if="logo && !failed"

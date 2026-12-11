@@ -786,7 +786,7 @@
   "ui.brand_tagline": "品牌标语",
   "ui.create_your_0_account_for_a_simpler_digital_life": "创建你的{0}账号，开启更简单的数字生活。",
   "ui.sign_in_to_0_to_continue": "登录{0}，继续你熟悉的体验。",
-  "ui.would_like_to_use_your_0_account_to_sign_in": "希望使用你的{0}账号登录，并获得以下权限。",
+  "ui.review_application_permissions": "使用「{0}」账号登录此应用前，请确认以下权限。",
   "ui.applications_will_appear_here_after_you_sign_in_with_0": "使用{0}登录其他产品并授权后，它们会出现在这里。",
   "ui.qr_code_to_add_0_two_factor_authentication": "用于添加{0}二步验证的二维码",
   "ui.0_user": "{0}用户",

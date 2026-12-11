@@ -786,7 +786,7 @@
   "ui.brand_tagline": "Brand tagline",
   "ui.create_your_0_account_for_a_simpler_digital_life": "Create your {0} account for a simpler digital life.",
   "ui.sign_in_to_0_to_continue": "Sign in to {0} to continue.",
-  "ui.would_like_to_use_your_0_account_to_sign_in": "would like to use your {0} account to sign in and access the following information.",
+  "ui.review_application_permissions": "To sign in with your {0} account, review the permissions requested by this application.",
   "ui.applications_will_appear_here_after_you_sign_in_with_0": "Applications will appear here after you sign in with {0} and grant access.",
   "ui.qr_code_to_add_0_two_factor_authentication": "QR code to add {0} two-factor authentication",
   "ui.0_user": "{0} user",
