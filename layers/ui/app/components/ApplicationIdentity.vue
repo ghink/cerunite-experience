@@ -1,7 +1,8 @@
 <script setup lang="ts">
+const { resolved } = useTheme()
 /** 接收用于识别应用的名称和公共标识 */
 const props = defineProps<{
-  dark?: boolean
+  background?: 'light' | 'dark'
   heading?: 'h1' | 'h3'
   name: string
   nameI18n?: Record<string, string> | null
@@ -14,16 +15,18 @@ const props = defineProps<{
     privacy_url?: string
   }
 }>()
-const logo = computed(() =>
-  props.dark ? props.branding?.dark_logo_url || props.branding?.logo_url : props.branding?.logo_url,
-)
+// 授权和登录使用页面主题，后台的另一种背景预览可以指定亮色或暗色
+const logo = computed(() => {
+  const branding = props.branding
+  if ((props.background ?? resolved.value) === 'dark' && branding?.dark_logo_url) {
+    return branding.dark_logo_url
+  }
+  return branding?.logo_url
+})
 const failed = ref(false)
-watch(
-  () => logo.value,
-  () => {
-    failed.value = false
-  },
-)
+watch(logo, () => {
+  failed.value = false
+})
 const { text } = useContentText()
 const title = computed(
   () =>

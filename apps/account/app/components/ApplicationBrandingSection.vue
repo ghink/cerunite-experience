@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { ApplicationDraft } from '~/utils/applicationForm'
 const { t } = useLocale()
+const { resolved } = useTheme()
+const alternateBackground = computed(() => (resolved.value === 'dark' ? 'light' : 'dark'))
 /** 绑定由本节编辑的应用程序草稿 */
 const draft = defineModel<ApplicationDraft>({ required: true })
 const scopes = useApplicationScopes()
@@ -56,13 +58,14 @@ const addresses = useTranslated(
         </p>
         <div
           v-if="draft.branding.dark_logo_url"
-          class="mt-5 rounded-xl bg-slate-900 p-4 text-white"
+          :data-theme="alternateBackground === 'dark' ? 'cerunite-dark' : 'cerunite'"
+          class="mt-5 rounded-xl bg-base-100 p-4 text-base-content"
         >
           <ApplicationIdentity
             :branding="draft.branding"
             :name="draft.name"
             :name-i18n="draft.name_i18n"
-            dark
+            :background="alternateBackground"
           />
         </div>
         <div class="mt-6 space-y-3">

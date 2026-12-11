@@ -755,7 +755,15 @@ test('each section shows the settings of the shared draft under their validation
   const scopes = await renderSection('ApplicationScopesSection', draft)
   assert.equal(scopes.match(/data-validation-field="allowed_scopes"/g).length, 6)
 
-  const branding = await renderSection('ApplicationBrandingSection', draft)
+  const branding = await renderSection(
+    'ApplicationBrandingSection',
+    draft,
+    {},
+    {
+      /** 在深色后台查看另一种背景的预览 */
+      useTheme: () => ({ resolved: vue.ref('dark') }),
+    },
+  )
   assert.match(branding, /data-validation-field="branding\.privacy_url"/)
   assert.match(branding, /Saved application/)
 

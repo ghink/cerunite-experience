@@ -2,7 +2,8 @@ import { required } from './support/assertions'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ReadState } from '#components'
+import { useTheme } from '#imports'
+import { ApplicationBrandingSection, ReadState } from '#components'
 import ApplicationEditor from '~/components/ApplicationEditor.vue'
 import { backend } from './support/backend'
 import { application } from './support/records'
@@ -32,6 +33,27 @@ async function edit(tab: string, record = stored) {
 beforeEach(() => destinations.splice(0))
 
 describe('the application editor', () => {
+  it('previews both logo backgrounds and falls back when the dark logo is removed', async () => {
+    const theme = useTheme()
+    const preference = theme.preference.value
+    const branding = {
+      ...stored.branding,
+      logo_url: 'https://app.example.test/logo.svg',
+      dark_logo_url: 'https://app.example.test/logo-white.svg',
+    }
+    try {
+      theme.setPreference('dark')
+      const view = await edit('branding', { ...stored, branding })
+      const preview = view.getComponent(ApplicationBrandingSection)
+      expect(preview.get('h3 img').attributes('src')).toBe(branding.dark_logo_url)
+      expect(preview.get('[data-theme="cerunite"] img').attributes('src')).toBe(branding.logo_url)
+      await preview.get('[data-validation-field="branding.dark_logo_url"]').setValue('')
+      expect(preview.get('h3 img').attributes('src')).toBe(branding.logo_url)
+    } finally {
+      theme.setPreference(preference)
+    }
+  })
+
   it('reads the mini-program inventory only after opening its section', async () => {
     const inventory = `${read}/mini-programs`
     backend.answer(inventory, { items: [], providers: [] })

@@ -38,6 +38,10 @@ const { user, targetUser, userDetail, reviewRequest } = createBrowserAccounts()
 const { application, delegatedApplication, platformProviders } = createBrowserApplications()
 const { publicConfig, settings } = createBrowserConfiguration(applicationURL)
 publicConfig.brand_logo_url = `${apiOrigin}/fixture-logo.svg`
+const applicationBranding = {
+  logo_url: `${apiOrigin}/fixture-logo.svg?application=light`,
+  dark_logo_url: `${apiOrigin}/fixture-logo.svg?application=dark`,
+}
 const { auditCatalogue, auditRecords } = createBrowserAudit(targetUser)
 const retainedRequests = new Set(['s'.repeat(43), 'device.' + 'd'.repeat(43)])
 const loginResponse = { password_change_required: true, challenge_id: 'expired-password' }
@@ -110,7 +114,7 @@ function consentFixture(path, method, body) {
         : { redirect_uri: `${apiOrigin}/callback` }
     }
     return {
-      client: { client_id: id, name: id, branding: {} },
+      client: { client_id: id, name: id, branding: applicationBranding },
       scopes: ['openid'],
       authenticated: !id.replace(/^device\./, '').startsWith('first'),
       device: path.startsWith('/device/'),
@@ -1655,12 +1659,36 @@ async function auditLogReading() {
   )
 }
 
-/** 检查授权页只展示一次机构标志和应用名称，并在标题旁显示应用图标 */
+/** 检查授权页的品牌展示，并在同一个授权请求内切换系统和手动主题 */
 async function checkConsentBranding(applicationName) {
   assert.equal(await evaluate(`document.querySelectorAll('main a[href="/"] img').length`), 1)
   const content = await evaluate("document.querySelector('main').innerText")
   assert.equal(content.split(applicationName).length - 1, 1)
-  assert.ok(await evaluate(`!!document.querySelector('h1 :is(img, svg)')`))
+  const image = "document.querySelector('main h1 img')"
+  const appearance = "document.querySelector('button[aria-label=外观]')"
+
+  /** 等页面换色且新图片加载完成，再核对浏览器选中的资源 */
+  async function expectLogo(scheme, url) {
+    await until(`document.documentElement.style.colorScheme === ${JSON.stringify(scheme)}`)
+    assert.equal(await evaluate(`${image}?.src`), url)
+    await until(`${image}?.complete && ${image}.naturalWidth > 0`)
+    assert.equal(await evaluate(`${image}.currentSrc`), url)
+  }
+
+  // 先跟随系统进入暗色，再从页面的外观菜单切到亮色
+  await send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+  })
+  try {
+    await expectLogo('dark', applicationBranding.dark_logo_url)
+    await evaluate(`${appearance}.click()`)
+    await click('亮色模式')
+    await expectLogo('light', applicationBranding.logo_url)
+  } finally {
+    await evaluate(`${appearance}.click()`)
+    await click('跟随系统')
+    await send('Emulation.setEmulatedMedia', { features: [] })
+  }
 }
 
 /** 验证授权同意，取消被替代的读取操作，并丢弃后期发生的变更结果 */
