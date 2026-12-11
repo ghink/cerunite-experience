@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import type { MessageRoutes } from '@cerunite/sdk/api'
+import type { MessagePriority, MessageRoutes } from '@cerunite/sdk/api'
 /** 验证路由是否属于某个应用，以及它们的部分是否被显示 */
 const props = withDefaults(defineProps<{ application?: boolean; active?: boolean }>(), {
   active: true,
 })
 /** 将分配给每个投递目的连接器绑定起来 */
 const value = defineModel<MessageRoutes>({ required: true })
+/** 实例可以在用途路由之外指定各渠道的默认发送顺序 */
+const priority = defineModel<MessagePriority>('priority')
 const { t } = useLocale()
 const messages = useMessagePurposes()
 const options = useConnectorChoices(
   { category: 'messaging', enabled: true },
-  () => [...Object.values(value.value.email), ...Object.values(value.value.sms)],
+  () => [
+    ...Object.values(value.value.email),
+    ...Object.values(value.value.sms),
+    ...(priority.value?.email ?? []),
+    ...(priority.value?.sms ?? []),
+  ],
   () => props.active,
 )
 const { catalogue } = options
@@ -52,7 +59,7 @@ function purposes(channel: 'email' | 'sms') {
 /** 为无连接器用途分配选择 */
 function unassigned(purpose: string) {
   if (purpose !== 'default') return t('ui.use_default_settings')
-  return props.application ? t('ui.use_system_settings') : t('ui.not_configured')
+  return props.application ? t('ui.use_system_settings') : t('ui.use_sender_priority')
 }
 
 /** 返回通道的可选择发送方 */
@@ -121,6 +128,15 @@ function assignedLabel(channel: 'email' | 'sms', purpose: string) {
       </div>
       <div v-for="channel in channels" :key="channel.id" class="space-y-4">
         <h3 class="font-semibold">{{ channel.label }}</h3>
+        <ConnectorPriorityList
+          v-if="priority && !application"
+          :model-value="priority[channel.id]"
+          :label="channel.label"
+          :field="`message_priority.${channel.id}`"
+          :choices="choices(channel.id)"
+          :find="options.find"
+          @update:model-value="priority = { ...priority, [channel.id]: $event }"
+        />
         <div class="field-grid grid gap-4 sm:grid-cols-2">
           <label v-for="purpose in purposes(channel.id)" :key="purpose.id" class="field">
             {{ purpose.label }}

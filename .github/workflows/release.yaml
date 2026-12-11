@@ -57,23 +57,26 @@ jobs:
     if: needs.prepare.outputs.pending == 'true'
     runs-on: ubuntu-latest
     env:
-      SDK_REF: ${{ vars.CERUNITE_SDK_REF }}
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - name: Check the SDK revision
-        run: |
-          if [[ ! $SDK_REF =~ ^[[:xdigit:]]{40}$ ]]; then
-            echo "::error::Set CERUNITE_SDK_REF to a full commit SHA"
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 固定版本 v7.0.1
         with:
           path: cerunite-experience
           persist-credentials: false
+      - name: Read the pinned TypeScript SDK revision
+        id: sdk
+        working-directory: cerunite-experience
+        run: |
+          ref=$(cat cerunite-sdk-ts.rev)
+          if ! [[ "$ref" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Expected a full commit SHA in cerunite-sdk-ts.rev' >&2
+            exit 1
+          fi
+          printf 'sha=%s\n' "$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # 固定版本 v7.0.1
         with:
           repository: ${{ github.repository_owner }}/cerunite-sdk-ts
-          ref: ${{ vars.CERUNITE_SDK_REF }}
+          ref: ${{ steps.sdk.outputs.sha }}
           path: cerunite-sdk-ts
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # 固定版本 v7.2.0

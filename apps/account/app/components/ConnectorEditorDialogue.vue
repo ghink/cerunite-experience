@@ -66,7 +66,8 @@ function open(item?: Connector, selected?: string) {
   active.value = item ?? null
   kind.value = item?.kind || selected || props.drivers[0]?.kind || ''
   name.value = item?.name || ''
-  enabled.value = item?.enabled ?? false
+  enabled.value =
+    item?.enabled ?? (driver.value?.capability === 'email' || driver.value?.capability === 'sms')
   values.value = connectorValues(driver.value, item)
   baseline.value = settings()
   forgetSecrets()

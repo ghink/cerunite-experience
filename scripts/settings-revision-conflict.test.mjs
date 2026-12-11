@@ -19,6 +19,7 @@ function storedSettings(changes = {}) {
     allowed_email_domains: [],
     blocked_email_domains: [],
     message_routes: { email: {}, sms: {} },
+    message_priority: { email: [], sms: [] },
     code_mail_templates: { 'zh-CN': { subject: 'Code', body: 'Body' } },
     sms_templates: {},
     default_locale: 'zh-CN',

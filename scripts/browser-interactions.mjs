@@ -37,6 +37,7 @@ function send(method, params = {}) {
 const { user, targetUser, userDetail, reviewRequest } = createBrowserAccounts()
 const { application, delegatedApplication, platformProviders } = createBrowserApplications()
 const { publicConfig, settings } = createBrowserConfiguration(applicationURL)
+publicConfig.brand_logo_url = `${apiOrigin}/fixture-logo.svg`
 const { auditCatalogue, auditRecords } = createBrowserAudit(targetUser)
 const retainedRequests = new Set(['s'.repeat(43), 'device.' + 'd'.repeat(43)])
 const loginResponse = { password_change_required: true, challenge_id: 'expired-password' }
@@ -211,6 +212,7 @@ function settingsFixture(path, method, body) {
       mutations.push({ path, body })
       assert.equal(body.expected_revision, settings.revision)
       Object.assign(settings, body, { revision: settings.revision + 1 })
+      publicConfig.login_preference = settings.login_preference
       delete settings.expected_revision
     }
     return settings
@@ -422,6 +424,18 @@ function administratorVerification(path, method, headers) {
 
 /** 在不访问任何已部署的账号或凭据的情况下满足 API 请求 */
 async function fulfil(request) {
+  // 返回固定宽高的图像，让布局测试能测量实际渲染宽度
+  if (new URL(request.request.url).pathname === '/fixture-logo.svg') {
+    return send('Fetch.fulfillRequest', {
+      requestId: request.requestId,
+      responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'image/svg+xml' }],
+      body: Buffer.from(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="48"><rect width="240" height="48" fill="teal"/></svg>',
+      ).toString('base64'),
+    })
+  }
+
   const path = new URL(request.request.url).pathname.replace(/^\/api\/v1/, '')
   const method = request.request.method
   if (
@@ -611,6 +625,7 @@ async function navigation() {
   await until(`${panel}.inert && document.activeElement === ${trigger}`)
   assert.equal(await evaluate(`${trigger}.getAttribute('aria-expanded')`), 'false')
 
+  // 展开桌面侧栏时应展示完整的横向品牌标志
   await send('Emulation.setDeviceMetricsOverride', {
     width: 1280,
     height: 900,
@@ -618,6 +633,7 @@ async function navigation() {
     mobile: false,
   })
   await until(`!${panel}.inert`)
+  await checkBrandLogo()
   await evaluate(`${panel}.querySelector('a').focus()`)
   assert.equal(await evaluate(`${panel}.contains(document.activeElement)`), true)
   await send('Emulation.setDeviceMetricsOverride', {
@@ -771,8 +787,7 @@ async function selectorFocus() {
 
 /** 验证区域选择器是否将其搜索字段聚焦，并恢复相应的控制 */
 async function countrySelectorFocus(identifier) {
-  const outside =
-    "Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === '密码登录')"
+  const outside = "document.querySelector('button[aria-label=语言]')"
   await pointerClick(identifier)
   await send('Input.insertText', { text: '13800138000' })
   await key('Tab')
@@ -793,8 +808,50 @@ async function countrySelectorFocus(identifier) {
   await until(`${trigger}.getAttribute('aria-expanded') === 'true'`)
   await pointerClick(outside)
   await until(
-    `document.activeElement === ${outside} && ${trigger}.getAttribute('aria-expanded') === 'false'`,
+    `${trigger}.getAttribute('aria-expanded') === 'false'
+    && document.getElementById(${outside}.getAttribute('aria-controls'))?.contains(document.activeElement)`,
   )
+  await key('Escape')
+  await until(`document.activeElement === ${outside}`)
+}
+
+/** 从后台保存首选方式，再用新打开的登录页检查默认表单和切换按钮 */
+async function preferredSignInJourney() {
+  await send('Page.navigate', { url: `${applicationURL}/admin/settings?ui_locales=zh-CN` })
+  const field = 'document.querySelector("select[data-validation-field=login_preference]")'
+  await until(`${field}?.value === 'password'`)
+  await evaluate(
+    `${field}.value = 'code'; ${field}.dispatchEvent(new Event('change', {bubbles:true}))`,
+  )
+  await click('保存设置')
+  await until(() => settings.login_preference === 'code')
+
+  await send('Page.navigate', { url: `${applicationURL}/login?ui_locales=zh-CN` })
+  const password = "document.querySelector('input[autocomplete=current-password]')"
+  await until(
+    "document.querySelector('[data-login-switch]')?.textContent.trim() === '使用密码登录'",
+  )
+  assert.equal(await evaluate(`!!${password}`), false)
+  await click('使用密码登录')
+  await until(password)
+  await click('使用验证码登录')
+  await until(`!${password}`)
+}
+
+/** 检查横向品牌标志的实际宽度、链接名称以及是否出现重复文字 */
+async function checkBrandLogo() {
+  const selector = `document.querySelector('a[aria-label] img[src$="fixture-logo.svg"]')`
+  await until(`${selector}?.naturalWidth > 0`)
+  const [width, text, name] = await evaluate(
+    `(() => {
+      const img=${selector}
+      const link=img.closest('a')
+      return [img.getBoundingClientRect().width,link.textContent.trim(),link.getAttribute('aria-label')]
+    })()`,
+  )
+  assert.ok(width > 100)
+  assert.equal(text, '')
+  assert.ok(name)
 }
 
 /** 验证显式重启操作会清除密码，同时保留登录地址 */
@@ -806,6 +863,7 @@ async function authenticationRestart() {
   const identifier = 'document.querySelector(\'input[aria-label="用户名、邮箱或手机号"]\')'
   const password = "document.querySelector('input[autocomplete=current-password]')"
   await until(identifier)
+  await checkBrandLogo()
   await input(identifier, 'fixture@example.test')
   await input(password, 'synthetic-login-password')
   await click('登录')
@@ -880,7 +938,7 @@ async function signInGuidance() {
   await until(`document.activeElement === ${account} && ${alertShown('请先填写邮箱地址。')}`)
 
   // 提交一个从未被请求过的代码
-  await click('验证码登录')
+  await click('使用验证码登录')
   const contact = 'document.querySelector(\'input[aria-label="电子邮箱"]\')'
   const code = "document.querySelector('input[autocomplete=one-time-code]')"
   const request =
@@ -1055,6 +1113,34 @@ async function deletionRecovery() {
   assert.equal(reviews[0].decision, 'reject')
 }
 
+/** 检查双层模态框中操作按钮在桌面和窄屏上的实际位置 */
+async function checkVerificationLayout(dialogue) {
+  const measure = `Array.from(${dialogue}.querySelectorAll('.modal-box .btn'))
+    .map(node=>node.getBoundingClientRect().toJSON()).filter(box=>box.width)`
+
+  // 桌面并排比较按钮顶部，窄屏检查按钮逐项换行且没有溢出
+  for (const width of [1000, 320]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await until(`innerWidth===${width}`)
+    const boxes = await evaluate(measure)
+    assert.ok(boxes.length >= 2)
+    for (const box of boxes) assert.ok(box.left >= 0 && box.right <= width + 1)
+    if (width === 1000) assert.ok(boxes.every((box) => Math.abs(box.y - boxes[0].y) < 2))
+    else assert.ok(boxes.every((box, index) => !index || box.y >= boxes[index - 1].bottom - 1))
+  }
+
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+}
 /** 验证启用的临时密码在收到确认或离开之前仍具有可复制性 */
 async function temporaryPasswordDelivery() {
   await send('Page.navigate', { url: `${applicationURL}/admin/users/${targetUser.uid}` })
@@ -1217,6 +1303,7 @@ async function accountCreationRecovery() {
   await click('创建用户', 'dialog[aria-labelledby=create-user-title] button')
   const auth = 'document.querySelector("dialog[aria-labelledby=reauthentication-title]")'
   await until(`${auth}.open`)
+  await checkVerificationLayout(auth)
 
   assert.equal(await evaluate('document.querySelectorAll("dialog[open]").length'), 2)
   assert.equal(await evaluate(`(${email}).value`), 'browser-created@example.test')
@@ -1681,6 +1768,7 @@ try {
   await signInGuidance()
   await pendingAuthorisationReturn()
   await personalProfileDeparture()
+  await preferredSignInJourney()
   assert.deepEqual(failures, [])
   process.stdout.write('Browser account and administration interaction checks passed\n')
 } finally {

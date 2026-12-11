@@ -188,6 +188,7 @@ test('both settings pages reject route departure while their loaded draft has un
             allowed_email_domains: [],
             blocked_email_domains: [],
             message_routes: { email: {}, sms: {} },
+            message_priority: { email: [], sms: [] },
             code_mail_templates: {},
             sms_templates: {},
             default_locale: 'en',

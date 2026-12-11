@@ -82,7 +82,10 @@ export function createBrowserConfiguration(applicationURL) {
     terms_url: '',
     privacy_url: '',
     account_url: applicationURL,
+
+    // 登录页默认显示密码表单，测试的邮件发送方同时支持验证码
     registration: true,
+    login_preference: 'password',
     email_enabled: true,
     sms_enabled: false,
     captcha: null,
@@ -107,9 +110,11 @@ export function createBrowserConfiguration(applicationURL) {
     block_words: [],
     allowed_email_domains: [],
     blocked_email_domains: [],
+
     code_mail_templates: { 'zh-CN': { subject: 'Fixture', body: '{{code}}' } },
     sms_templates: {},
     message_routes: { email: {}, sms: {} },
+    message_priority: { email: [], sms: [] },
   }
 
   return { publicConfig, settings }

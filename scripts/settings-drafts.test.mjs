@@ -65,6 +65,7 @@ function settingsFixture(revision) {
     blocked_email_domains: [],
     default_locale: 'en',
     message_routes: { email: {}, sms: {} },
+    message_priority: { email: [], sms: [] },
     code_mail_templates: { en: { subject: 'Saved subject', body: '{{code}}' } },
 
     sms_templates: {

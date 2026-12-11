@@ -29,6 +29,7 @@ export function publicConfig(): ApiResponses['getPublicConfig'] {
     password_min_length: 12,
     privacy_url: '',
     registration: true,
+    login_preference: 'password',
     sms_enabled: true,
     terms_url: '',
   }

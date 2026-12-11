@@ -6,6 +6,13 @@ const { pending } = verification
 const renewal = useSessionRenewal()
 const proof = useReauthenticationProof(() => pending.value?.audience ?? 'account')
 const { withoutPassword, secondFactor, challenge, channel, factorCode } = proof
+const showRecentFields = computed(
+  () =>
+    !pending.value?.verified && pending.value?.reason === 'recent' && !pending.value.passkeyOnly,
+)
+const showAdministratorField = computed(
+  () => !pending.value?.verified && pending.value?.reason === 'administrator' && secondFactor.value,
+)
 const modal = ref<Pick<HTMLDialogElement, 'open' | 'showModal' | 'close'>>()
 const factorInput = ref<HTMLInputElement | null>(null)
 const passkeyControl = ref<HTMLButtonElement | null>(null)
@@ -157,81 +164,83 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <AppDialogue ref="modal" labelled-by="reauthentication-title" :blocked="busy" :dismiss="cancel">
-    <div v-if="pending" class="modal-box space-y-5">
+    <form
+      v-if="pending"
+      class="modal-box grid gap-5"
+      @submit.prevent="(showRecentFields || showAdministratorField) && verify()"
+    >
       <h2 id="reauthentication-title" class="section-title">{{ title }}</h2>
       <p class="muted text-sm">{{ explanation }}</p>
       <FormFeedback :error="error" />
-      <template v-if="pending.verified">
-        <p role="status">
-          {{ t('ui.identity_verified_the_original_action_has_not_been_repeated') }}
-        </p>
+      <p v-if="pending.verified" role="status">
+        {{ t('ui.identity_verified_the_original_action_has_not_been_repeated') }}
+      </p>
+      <div v-else-if="showRecentFields" class="flex min-w-0 flex-col gap-4">
+        <ReauthenticationFields :proof="proof" :disabled="busy" @send="sendCode" />
+      </div>
+      <label v-else-if="showAdministratorField" class="field"
+        >{{ t('ui.authenticator_code_recovery_code')
+        }}<input
+          ref="factorInput"
+          v-model.trim="factorCode"
+          class="input"
+          autocomplete="one-time-code"
+          maxlength="32"
+          required
+          :disabled="busy"
+      /></label>
+      <p v-if="!pending.verified && signInOffered" class="muted text-xs leading-relaxed">
+        {{
+          passkeys
+            ? t('ui.without_a_passkey_go_to_the_sign_in_page_leaving')
+            : t('ui.this_browser_does_not_support_passkeys_you_can_go_to')
+        }}
+      </p>
+      <p
+        v-else-if="!pending.verified && !passkeys && passkeyRequired"
+        class="muted text-xs leading-relaxed"
+      >
+        {{ t('ui.this_action_needs_a_passkey_which_this_browser_does_not') }}
+      </p>
+      <div class="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
         <button
-          type="button"
+          v-if="pending.verified"
           ref="resumeControl"
+          type="button"
           class="btn btn-primary"
           @click="verification.resume"
         >
           {{ t('ui.continue_the_original_action') }}
         </button>
-      </template>
-      <template v-else>
-        <form
-          v-if="pending.reason === 'recent' && !pending.passkeyOnly"
-          class="space-y-4"
-          @submit.prevent="verify()"
-        >
-          <ReauthenticationFields :proof="proof" :disabled="busy" @send="sendCode" />
+        <template v-else>
           <button
+            v-if="showRecentFields || showAdministratorField"
             type="submit"
             class="btn btn-primary"
-            :disabled="busy || (withoutPassword && !challenge)"
+            :disabled="busy || (showRecentFields && withoutPassword && !challenge)"
           >
-            {{ t('ui.verify_identity') }}
-          </button>
-        </form>
-        <form
-          v-else-if="pending.reason === 'administrator' && secondFactor"
-          class="space-y-4"
-          @submit.prevent="verify()"
-        >
-          <label class="field"
-            >{{ t('ui.authenticator_code_recovery_code')
-            }}<input
-              ref="factorInput"
-              v-model.trim="factorCode"
-              class="input"
-              autocomplete="one-time-code"
-              maxlength="32"
-              required
-              :disabled="busy"
-          /></label>
-          <button type="submit" class="btn btn-primary" :disabled="busy">
-            {{ t('ui.verify_administration_access') }}
-          </button>
-        </form>
-        <button
-          type="button"
-          v-if="passkeys"
-          ref="passkeyControl"
-          class="btn btn-outline"
-          :disabled="busy"
-          @click="verify(true)"
-        >
-          {{
-            pending.reason === 'session'
-              ? t('ui.sign_in_with_a_passkey')
-              : t('ui.verify_with_this_account_s_passkey')
-          }}
-        </button>
-        <template v-if="signInOffered">
-          <p class="muted text-xs leading-relaxed">
             {{
-              passkeys
-                ? t('ui.without_a_passkey_go_to_the_sign_in_page_leaving')
-                : t('ui.this_browser_does_not_support_passkeys_you_can_go_to')
+              showAdministratorField
+                ? t('ui.verify_administration_access')
+                : t('ui.verify_identity')
             }}
-          </p>
+          </button>
           <button
+            v-if="passkeys"
+            ref="passkeyControl"
+            type="button"
+            class="btn btn-outline"
+            :disabled="busy"
+            @click="verify(true)"
+          >
+            {{
+              pending.reason === 'session'
+                ? t('ui.sign_in_with_a_passkey')
+                : t('ui.verify_with_this_account_s_passkey')
+            }}
+          </button>
+          <button
+            v-if="signInOffered"
             ref="leaveControl"
             type="button"
             class="btn btn-outline"
@@ -241,13 +250,10 @@ onBeforeUnmount(() => {
             {{ t('ui.go_to_the_sign_in_page') }}
           </button>
         </template>
-        <p v-else-if="!passkeys && passkeyRequired" class="muted text-xs leading-relaxed">
-          {{ t('ui.this_action_needs_a_passkey_which_this_browser_does_not') }}
-        </p>
-      </template>
-      <button type="button" class="btn btn-ghost" :disabled="busy" @click="cancel()">
-        {{ t('ui.cancel') }}
-      </button>
-    </div>
+        <button type="button" class="btn btn-ghost" :disabled="busy" @click="cancel()">
+          {{ t('ui.cancel') }}
+        </button>
+      </div>
+    </form>
   </AppDialogue>
 </template>

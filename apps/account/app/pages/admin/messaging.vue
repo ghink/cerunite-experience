@@ -195,7 +195,10 @@ async function rebase() {
         >
           <section v-if="selectedTab === 'delivery'" class="panel space-y-5 p-6">
             <h2 class="section-title">{{ t('ui.message_delivery_assignments') }}</h2>
-            <MessageRoutesEditor v-model="settings.message_routes" />
+            <MessageRoutesEditor
+              v-model="settings.message_routes"
+              v-model:priority="settings.message_priority"
+            />
           </section>
           <section v-if="selectedTab === 'delivery'" class="panel space-y-5 p-6">
             <h2 class="section-title">{{ t('ui.security_change_notifications') }}</h2>

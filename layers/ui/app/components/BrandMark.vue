@@ -15,15 +15,18 @@ watch(logo, () => {
 })
 </script>
 <template>
-  <NuxtLink to="/" class="inline-flex items-center gap-3" :aria-label="t('ui.0_home', { 0: brand })"
+  <NuxtLink
+    to="/"
+    class="inline-flex max-w-full items-center"
+    :aria-label="t('ui.0_home', { 0: brand })"
     ><img
       v-if="logo && !failed"
       :src="logo"
       alt=""
-      class="h-[42px] w-[42px] object-contain"
+      class="block h-[42px] w-auto object-contain"
+      :class="compact ? 'max-w-[42px]' : 'max-w-[min(11rem,100%)]'"
       referrerpolicy="no-referrer"
-      @error="failed = true"
-    /><span v-else class="brand-mark" :class="{ light }"
+      @error="failed = true" /><span v-else class="brand-mark" :class="{ light }"
       ><span v-if="brand !== 'Cerunite 壹枢'" class="text-xl font-semibold" aria-hidden="true">{{
         Array.from(brand)[0]
       }}</span
@@ -35,13 +38,7 @@ watch(logo, () => {
           stroke-linecap="round"
         />
         <circle cx="24" cy="16" r="3" fill="currentColor" /></svg></span
-    ><span
-      v-if="!compact"
-      class="text-xl font-semibold tracking-tight"
-      :class="light ? 'text-white' : ''"
-      >{{ brand }}</span
-    ></NuxtLink
-  >
+  ></NuxtLink>
 </template>
 <style scoped>
 .brand-mark {

@@ -13,7 +13,9 @@ const props = defineProps<{
 }>()
 const { t } = useLocale()
 const text = useConnectorText()
-const required = computed(() => (props.field.required && !props.configured) || props.resubmit)
+const required = computed(
+  () => (props.field.required && !props.configured) || (props.resubmit && !clear.value),
+)
 </script>
 <template>
   <div class="space-y-2">
@@ -35,15 +37,16 @@ const required = computed(() => (props.field.required && !props.configured) || p
         autocomplete="new-password"
         :disabled="disabled || clear"
         :required="required"
-      /><small v-if="resubmit">{{
+      /><small v-if="field.key === 'authentication_header'">{{
+        t('ui.authentication_header_hint')
+      }}</small>
+      <small v-if="resubmit">{{
         t('ui.the_destination_has_changed_enter_this_credential_again')
       }}</small
       ><small v-else-if="configured">{{
         t('ui.configured_leave_blank_to_keep_the_current_credential')
       }}</small></label
-    ><label
-      v-if="!field.required && configured && !resubmit"
-      class="flex items-center gap-2 text-xs"
+    ><label v-if="!field.required && configured" class="flex items-center gap-2 text-xs"
       ><input v-model="clear" type="checkbox" :disabled="disabled" />{{
         t('ui.clear_this_credential')
       }}</label

@@ -59,6 +59,7 @@ export function useConnectorText(): ConnectorTextState {
 
   /** 命名一个配置字段，如果服务器提供的名称不存在则使用默认值 */
   function fieldName(field: ConnectorField) {
+    if (field.key === 'signing_secret' && !field.required) return t('ui.optional_signing_secret')
     return fields[field.key] || field.label
   }
 
@@ -108,7 +109,7 @@ function useConnectorFieldLabels(): Record<string, string> {
     tls: t('ui.secure_connection'),
     client_name: t('ui.ehlo_host_name_optional'),
     endpoint: t('ui.service_endpoint'),
-    token: t('ui.access_token'),
+    authentication_header: t('ui.authentication_header'),
     signing_secret: t('ui.signing_secret'),
     events: t('ui.subscribed_events'),
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ConnectorField, JSONValue } from '@cerunite/sdk/api'
-/** 绑定一个连接器设置的值 */
-const value = defineModel<JSONValue | undefined>()
+/** 保留字段的原始 JSON 类型，避免 Vue 把空字符串按布尔属性转换成 true */
+const value = defineModel<JSONValue | undefined>({ type: null })
 /** 接收编辑设置，以及编辑是否不可用 */
 defineProps<{ field: ConnectorField; disabled?: boolean }>()
 const text = useConnectorText()

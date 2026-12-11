@@ -75,6 +75,7 @@ const settings = {
   admin_session_minutes: 120,
   retention_batch: 5000,
   message_routes: { email: {}, sms: {} },
+  message_priority: { email: [], sms: [] },
   sms_templates: templates(),
   code_mail_templates: mail,
 }

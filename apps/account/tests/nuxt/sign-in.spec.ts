@@ -1,14 +1,15 @@
 import { required } from './support/assertions'
+import { usePublicConfig } from '#imports'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import type { MessageDeliveryAvailability } from '@cerunite/sdk/api'
 import { flushPromises } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { ContactCodeField, IdentifierInput, LoginForm, SecondFactorStep } from '#components'
 import SignIn from '~/pages/login.vue'
 import Register from '~/pages/register.vue'
 import Reset from '~/pages/reset.vue'
 import { backend } from './support/backend'
-import { application, session } from './support/records'
+import { application, publicConfig, session } from './support/records'
 
 /** 为没有会话的访客挂载登录页面，并等待其数据读取 */
 async function open(route = '/login') {
@@ -89,10 +90,10 @@ describe('the sign-in page', () => {
         complete: () => Promise.resolve(),
       },
     })
-    await required(view.get('[role="group"]').findAll('button')[1]).trigger('click')
+    await view.get('[data-login-switch]').trigger('click')
     expect(view.findComponent(ContactCodeField).exists()).toBe(true)
-    await view.setProps({ delivery: { email: {}, sms: {} } })
-    expect(view.find('[role="group"]').exists()).toBe(false)
+    await view.setProps({ preference: 'code', delivery: { email: {}, sms: {} } })
+    expect(view.find('[data-login-switch]').exists()).toBe(false)
     expect(view.findComponent(ContactCodeField).exists()).toBe(false)
     expect(view.find('input[type="password"]').exists()).toBe(true)
   })
@@ -118,7 +119,7 @@ describe('the sign-in page', () => {
   it('keeps the notice of a sent code inside the form and holds the next request back', async () => {
     const view = await open()
     backend.answer('POST /auth/code', { challenge_id: 'sent-challenge' })
-    await required(view.findAll('[role="group"] button')[1]).trigger('click')
+    await view.get('[data-login-switch]').trigger('click')
     await identify(view, 'person@example.test')
     const field = view.getComponent(ContactCodeField)
     expect(field.get('input').attributes('required')).toBeUndefined()
@@ -154,7 +155,7 @@ describe('the sign-in page', () => {
     await flushPromises()
     for (const control of [
       view.getComponent(IdentifierInput).get('input'),
-      ...view.findAll('[role="group"] button'),
+      view.get('[data-login-switch]'),
     ])
       expect(control.element.closest('fieldset[disabled]')).toBeTruthy()
     reply.resolve({ challenge_id: 'pending-challenge', mfa_required: true })
@@ -185,6 +186,65 @@ describe('the sign-in page', () => {
     expect(backend.sent('GET /auth/session')).toHaveLength(reads + 1)
     expect(backend.sent('POST /auth/mfa')).toHaveLength(1)
   })
+})
+
+describe('preferred sign-in method', () => {
+  it.each([
+    { channel: 'email', identifier: 'person@example.test' },
+    { channel: 'sms', identifier: '+12025550112' },
+  ] as const)(
+    'signs in by $channel code first and continues to MFA without a password',
+    async ({ channel, identifier }) => {
+      backend.answer('GET /public/config', {
+        ...publicConfig(),
+        login_preference: 'code',
+        message_delivery: {
+          email: { login: channel === 'email' },
+          sms: { login: channel === 'sms' },
+        },
+      })
+      backend.answer('POST /auth/code', { challenge_id: 'delivery' })
+      backend.answer('POST /auth/code/login', { challenge_id: 'second-factor', mfa_required: true })
+
+      const view = await open()
+      const config = await view.vm.$nuxt.runWithContext(usePublicConfig)
+      // 每个场景都重新读取其首选方式，并在结束时恢复共享 Nuxt 实例的默认配置
+      onTestFinished(async () => {
+        backend.answer('GET /public/config', publicConfig())
+        await config.read(true)
+      })
+      await config.read(true)
+      await flushPromises()
+      expect(view.find('input[type=password]').exists()).toBe(false)
+
+      // 两种方式可往返切换，验证码入口不保留密码输入框
+      const toggle = view.get('[data-login-switch]')
+      await toggle.trigger('click')
+      await view.get('input[type=password]').setValue('discarded-password')
+      await toggle.trigger('click')
+      expect(view.find('input[type=password]').exists()).toBe(false)
+
+      // 通过真实 SDK 提交验证码，二次验证沿用密码登录的后续步骤
+      await identify(view, identifier)
+      const field = view.getComponent(ContactCodeField)
+      await field.get('button').trigger('click')
+      await flushPromises()
+      await field.get('input').setValue('123456')
+      await view.getComponent(LoginForm).get('form').trigger('submit')
+      await flushPromises()
+
+      expect(required(backend.sent('POST /auth/code')[0]).body).toMatchObject({
+        identifier,
+        purpose: 'login',
+      })
+      expect(required(backend.sent('POST /auth/code/login')[0]).body).toEqual({
+        challenge_id: 'delivery',
+        code: '123456',
+      })
+      expect(backend.sent('POST /auth/login')).toHaveLength(0)
+      expect(view.findComponent(SecondFactorStep).exists()).toBe(true)
+    },
+  )
 })
 
 describe('verification code delivery routes', () => {

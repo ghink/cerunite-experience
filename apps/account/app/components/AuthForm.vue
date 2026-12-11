@@ -201,6 +201,7 @@ async function completeReset() {
           v-if="mode === 'login'"
           ref="form"
           :identifier="identifier"
+          :preference="publicConfig?.login_preference"
           @update:identifier="editIdentifier"
           :delivery="delivery"
           :captcha="captchaToken"

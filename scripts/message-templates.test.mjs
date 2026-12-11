@@ -38,6 +38,7 @@ function storedSettings(revision = 4) {
     revision,
     default_locale: 'en',
     message_routes: { email: {}, sms: {} },
+    message_priority: { email: [], sms: [] },
     code_mail_templates: { en: { subject: 'Code', body: '{{code}}' } },
     sms_templates: {
       en: Object.fromEntries(everyPurpose.map((purpose) => [purpose, storedTemplate()])),

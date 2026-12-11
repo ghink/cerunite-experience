@@ -216,6 +216,18 @@ async function rebase() {
               placeholder="https://…"
           /></label>
         </div>
+        <label class="field">
+          {{ t('ui.preferred_sign_in') }}
+          <select
+            v-model="settings.login_preference"
+            class="select"
+            data-validation-field="login_preference"
+          >
+            <option value="password">{{ t('ui.password_first') }}</option>
+            <option value="code">{{ t('ui.code_first') }}</option>
+          </select>
+          <small class="muted">{{ t('ui.preferred_sign_in_help') }}</small>
+        </label>
         <label class="flex items-center gap-3 text-sm"
           ><input
             v-model="settings.registration"

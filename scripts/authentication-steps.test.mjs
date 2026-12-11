@@ -441,8 +441,10 @@ test('a delivered code belongs to the contact, method and request it was sent fo
     await second.finished
     assert.equal(state.challenge.value, '')
 
-    // 在方法更改后忽略失败的投递
-    const third = await begin(state.contact.send)
+    // 新请求从首选方式开始，重新选择验证码后，切回密码应忽略迟到的发送错误
+    assert.equal(state.method.value, 'password')
+    state.method.value = 'code'
+    const third = await begin(state.sendCode)
     state.method.value = 'password'
     workspace.calls[2].reject(rejection(500, { publicMessage: 'Delivery failed' }))
     await third.finished

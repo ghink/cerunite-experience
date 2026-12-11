@@ -1,5 +1,4 @@
 <script setup lang="ts">
-const { tagline } = useBranding()
 const { t } = useLocale()
 </script>
 <template>
@@ -10,11 +9,8 @@ const { t } = useLocale()
     </header>
     <main class="flex w-full flex-1 items-center justify-center py-10 sm:py-12">
       <section class="w-full max-w-[400px]">
-        <div class="mb-9 flex flex-col items-center gap-3 text-center">
+        <div class="mb-9 flex justify-center">
           <BrandMark />
-          <p v-if="tagline" class="muted max-w-full break-words text-sm leading-relaxed">
-            {{ tagline }}
-          </p>
         </div>
         <slot />
       </section>

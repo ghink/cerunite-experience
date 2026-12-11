@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import type { CaptchaProof, MessageDeliveryAvailability } from '@cerunite/sdk/api'
+import type { CaptchaProof, MessageDeliveryAvailability, PublicConfig } from '@cerunite/sdk/api'
 /** 绑定账号标识符，该标识符由页面在步骤间保留 */
 const identifier = defineModel<string>('identifier', { required: true })
 /** 获取可用的投递路线、人工验证和登录继续操作 */
 const props = defineProps<{
+  preference?: PublicConfig['login_preference'] | undefined
   delivery?: MessageDeliveryAvailability | undefined
   captcha: (action: string) => Promise<CaptchaProof | undefined>
   complete: AuthenticationContinuation
@@ -12,10 +13,9 @@ const { t } = useLocale()
 const sdk = useCeruniteAPI('account')
 const { request, preserve, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
-const method = ref<'password' | 'code'>('password')
+const choice = ref<PublicConfig['login_preference']>()
 const submitted = ref(false)
 const page = useAttemptGuard(() => binding.value)
-const password = useEnteredSecret(() => JSON.stringify([method.value, binding.value]))
 const identifierField = ref<{ focus: () => void } | null>(null)
 const passwordField = ref<HTMLInputElement>()
 const { page: alternative, note: noteAlternative, clear: clearAlternative } = useEntryAlternative()
@@ -27,23 +27,36 @@ const contact = useContactCode(
 )
 const { challenge, code, cooldown, notice: codeNotice, field: codeField, sending } = contact
 const { codeAvailable, canSendCode, contactLabel } = contact
+// 管理员决定初始方式，用户的选择在当前登录请求中保留
+const method = computed({
+  /** 只在当前应用有可用发送方时展示验证码表单 */
+  get: () => (codeAvailable.value ? (choice.value ?? props.preference ?? 'password') : 'password'),
+  /** 记住用户为本次登录选择的验证方式 */
+  set: (value: PublicConfig['login_preference']) => {
+    choice.value = value
+  },
+})
+const password = useEnteredSecret(() => JSON.stringify([method.value, binding.value]))
+watch(
+  binding,
+  () => {
+    choice.value = undefined
+  },
+  { flush: 'sync' },
+)
 
 // 将本次操作绑定到当前表单或路由，输入目标改变后旧请求自动失效
 const guard = useAttemptGuard(
   () => JSON.stringify([identifier.value, method.value, binding.value, canSendCode.value]),
   withdraw,
 )
-const methods = computed(() => [
-  { id: 'password' as const, label: t('ui.password_2') },
-  { id: 'code' as const, label: t('ui.verification_code_2') },
-])
 const identifierLabel = computed(() =>
   method.value === 'password' ? t('ui.username_email_or_phone_number') : contactLabel.value,
 )
 watch(
   codeAvailable,
   (available) => {
-    if (!available) method.value = 'password'
+    if (!available) choice.value = undefined
   },
   { flush: 'sync' },
 )
@@ -117,31 +130,20 @@ function focusRejected() {
 function focusIdentifier() {
   identifierField.value?.focus()
 }
+
+/** 切换表单后，将焦点移到下一项需要填写或操作的控件 */
+async function switchMethod() {
+  method.value = method.value === 'password' ? 'code' : 'password'
+  await nextTick()
+  if (method.value === 'code' && canSendCode.value) codeField.value?.focusRequest()
+  else if (method.value === 'password' && identifier.value) passwordField.value?.focus()
+  else focusIdentifier()
+}
 /** 说明如何将焦点移动到账号标识符上 */
 defineExpose({ focusIdentifier })
 </script>
 <template>
   <fieldset class="min-w-0" :disabled="submitted">
-    <div
-      v-if="codeAvailable"
-      class="mb-6 grid grid-cols-2 rounded-xl bg-base-200 p-1"
-      role="group"
-      :aria-label="t('ui.sign_in_method')"
-    >
-      <button
-        v-for="option in methods"
-        :key="option.id"
-        type="button"
-        class="rounded-lg py-2.5 text-sm transition"
-        :class="
-          method === option.id ? 'bg-base-100 font-medium text-primary shadow-sm' : 'text-muted'
-        "
-        :aria-pressed="method === option.id"
-        @click="method = option.id"
-      >
-        {{ option.label }}
-      </button>
-    </div>
     <form class="space-y-5" @submit.prevent="submit">
       <IdentifierInput
         ref="identifierField"
@@ -176,10 +178,23 @@ defineExpose({ focusIdentifier })
       /></label>
       <FormFeedback :error="error" />
       <EntryAlternative :page="alternative" />
-      <div class="flex justify-end">
+      <div
+        v-if="codeAvailable || method === 'password'"
+        class="flex flex-wrap items-center justify-between gap-3 text-sm"
+      >
+        <button
+          v-if="codeAvailable"
+          type="button"
+          data-login-switch
+          class="text-primary hover:underline"
+          @click="switchMethod"
+        >
+          {{ method === 'password' ? t('ui.switch_to_code') : t('ui.switch_to_password') }}
+        </button>
         <NuxtLink
+          v-if="method === 'password'"
           :to="{ path: '/reset', query: preserve }"
-          class="text-xs text-primary hover:underline"
+          class="ml-auto text-xs text-primary hover:underline"
           >{{ t('ui.forgot_password') }}</NuxtLink
         >
       </div>
