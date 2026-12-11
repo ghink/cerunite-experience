@@ -7,7 +7,10 @@ useHead(() => ({ title: t('ui.profile') }))
 </script>
 <template>
   <div>
-    <AccountProfileEditor v-if="user" :key="user.uid" />
+    <div v-if="user" :key="user.uid" class="space-y-6">
+      <AccountProfileEditor />
+      <AccountContacts />
+    </div>
     <NuxtLink
       v-else
       class="btn btn-primary"

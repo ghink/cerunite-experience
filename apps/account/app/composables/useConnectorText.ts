@@ -36,6 +36,8 @@ export function useConnectorText(): ConnectorTextState {
   const options: Record<string, string> = useTranslated(() => ({
     private: t('ui.private_access'),
     public: t('ui.public_bucket_cdn_direct_access'),
+    logto: 'Logto HTTP SMS',
+    cerunite: 'Cerunite webhook',
     starttls: 'STARTTLS',
     implicit: t('ui.implicit_tls'),
   }))
@@ -110,6 +112,7 @@ function useConnectorFieldLabels(): Record<string, string> {
     client_name: t('ui.ehlo_host_name_optional'),
     endpoint: t('ui.service_endpoint'),
     authentication_header: t('ui.authentication_header'),
+    webhook_format: t('ui.sms_webhook_format'),
     signing_secret: t('ui.signing_secret'),
     events: t('ui.subscribed_events'),
 

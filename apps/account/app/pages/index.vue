@@ -4,61 +4,6 @@ const { name: brand } = useBranding()
 definePageMeta({ middleware: 'auth' })
 useHead(() => ({ title: t('ui.account_overview') }))
 const { user } = useAccount()
-const sdk = useCeruniteAPI('account')
-const ending = useSessionEndingChange()
-const { busy, error, success, run } = useFeedback()
-const contactOpen = ref(false)
-const identifier = ref('')
-
-// 重发按钮和倒计时共用同一个截止时间，避免每次渲染重新开始计时
-const resend = useResendCooldown()
-const sending = ref(false)
-const { challenge, code, issue } = useVerificationChallenge(() => ({
-  identifier: identifier.value,
-}))
-watch(identifier, resend.clear, { flush: 'sync' })
-const recipient = ref('')
-const contactNotice = computed(() =>
-  challenge.value && recipient.value
-    ? t('ui.a_code_has_been_sent_to_0', { 0: recipient.value })
-    : '',
-)
-/** 向新联系人发送代码，并记录收到代码的地址 */
-async function sendContact() {
-  if (resend.remaining.value || !identifier.value) return
-
-  // 固定发送时的收件人，冷却提示和重发限制都要对应这次实际请求
-  await run(async () => {
-    let target = ''
-    sending.value = true
-    try {
-      const delivered = await issue((snapshot) => {
-        target = snapshot.identifier
-        return sdk.call('postAccountContactCode', { body: snapshot })
-      })
-      if (delivered) {
-        recipient.value = target
-        resend.start(60)
-      }
-    } catch (failure) {
-      if (identifier.value === target) resend.follow(failure)
-      throw failure
-    } finally {
-      sending.value = false
-    }
-  })
-}
-/** 替换联系人，每个账号会话结束时都会进行此操作 */
-async function saveContact() {
-  await run(async () => {
-    await sdk.call('postAccountContact', {
-      body: { challenge_id: challenge.value, code: code.value },
-    })
-    contactOpen.value = false
-    identifier.value = ''
-    await ending.finish(t('ui.contact_updated_all_devices_have_been_signed_out_sign_in'))
-  })
-}
 </script>
 <template>
   <div>
@@ -67,7 +12,6 @@ async function saveContact() {
       :title="t('ui.hello_0', { 0: user?.display_name || t('ui.welcome_back') })"
       :description="t('ui.manage_all_your_connections_here')"
     />
-    <FormFeedback :error="error" :success="success" class="mb-5" />
     <div class="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
       <section class="panel">
         <div class="flex items-center justify-between border-b border-base-300 px-6 py-5">
@@ -102,13 +46,12 @@ async function saveContact() {
               <dd class="text-xs">{{ displayDate(user?.created_at) }}</dd>
             </div>
           </dl>
-          <button
-            type="button"
-            class="mt-6 text-xs text-primary hover:underline"
-            @click="contactOpen = !contactOpen"
+          <NuxtLink
+            class="mt-6 inline-block text-sm text-primary hover:underline"
+            to="/profile#contacts"
           >
-            {{ contactOpen ? t('ui.hide_contact_settings') : t('ui.update_email_or_phone') }}
-          </button>
+            {{ t('ui.update_email_or_phone') }}
+          </NuxtLink>
         </div>
       </section>
       <section class="panel flex flex-col p-6">
@@ -140,36 +83,6 @@ async function saveContact() {
         /></NuxtLink>
       </section>
     </div>
-    <section v-if="contactOpen" class="mt-6">
-      <div class="panel p-6">
-        <h2 class="section-title mb-5">{{ t('ui.update_contact') }}</h2>
-        <form class="field-grid grid gap-4 sm:grid-cols-2" @submit.prevent="saveContact">
-          <IdentifierInput v-model="identifier" :label="t('ui.new_email_or_phone_number')" />
-          <ContactCodeField
-            v-model="code"
-            :requested="!!challenge"
-            :cooldown="resend.remaining.value"
-            :notice="contactNotice"
-            :sending="sending"
-            :disabled="busy || !identifier"
-            @send="sendContact"
-          />
-          <div class="space-y-3 sm:col-span-2">
-            <p id="contact-consequence" class="text-xs leading-relaxed text-warning">
-              {{ t('ui.updating_your_contact_signs_out_every_device_including_this_one') }}
-            </p>
-            <button
-              type="submit"
-              class="btn btn-primary"
-              :disabled="busy || !challenge"
-              aria-describedby="contact-consequence"
-            >
-              {{ t('ui.verify_and_update') }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </section>
     <div class="mt-6 grid gap-4 sm:grid-cols-2">
       <NuxtLink
         v-for="item in [

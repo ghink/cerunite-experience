@@ -138,7 +138,7 @@ async function rebase() {
         /></label>
       </div>
       <p v-if="editor.self" class="muted text-xs">
-        {{ t('ui.to_change_your_own_contacts_verify_them_in_sign_in') }}
+        <NuxtLink class="link" to="/security#contacts">{{ t('ui.manage_own_contacts') }}</NuxtLink>
       </p>
       <label
         v-if="editor.contactsChanged"

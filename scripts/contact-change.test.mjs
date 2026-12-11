@@ -23,10 +23,11 @@ test('contact edits invalidate pending deliveries and only the current identifie
   }
   workspace.handlers.postAccountContactCode = record
   workspace.handlers.postAccountContact = record
-  const component = workspace.mount('apps/account/app/pages/index.vue')
+  const component = workspace.mount('apps/account/app/components/AccountContacts.vue')
 
   try {
     const state = component.state
+    state.edit('email')
     state.identifier.value = 'first@example.test'
     const first = state.sendContact()
     state.code.value = 'old-code'

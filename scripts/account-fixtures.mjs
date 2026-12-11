@@ -187,7 +187,10 @@ function shellGlobals(shell, sdk, notices, confirmation) {
     /** 提供测试数据实例名称 */
     useBranding: () => ({ name: vue.ref('Fixture') }),
     /** 为公共账号策略提供其默认密码最小值 */
-    usePublicConfig: () => ({ data: vue.ref(null), invalidate: ignored }),
+    usePublicConfig: () => ({
+      data: vue.ref({ message_delivery: { email: { contact: true }, sms: { contact: true } } }),
+      invalidate: ignored,
+    }),
     /** 提供稳定的可访问性标识符 */
     useId: () => 'fixture',
 

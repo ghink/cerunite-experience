@@ -181,6 +181,7 @@ defineExpose({ open })
       <p v-if="active?.credentials_unavailable" class="text-sm text-error" role="status">
         {{ t('ui.the_stored_credentials_cannot_be_read_enter_every_required_credential') }}
       </p>
+      <p v-if="kind === 'sms'" class="muted text-sm">{{ t('ui.sms_webhook_format_help') }}</p>
       <p v-if="driver?.capability === 'sms' && kind !== 'sms'" class="muted text-sm">
         {{ t('ui.complete_the_sms_template_settings_first') }}
         <NuxtLink class="link" to="/admin/messaging?tab=sms">{{ t('ui.sms_templates') }}</NuxtLink>

@@ -15,6 +15,7 @@ const purposes = loadSource('layers/ui/app/composables/useMessagePurposes.ts', {
   useLocale,
 })
 const imports = {
+  '../i18n/runtime': loadSource('layers/ui/app/i18n/runtime.ts'),
   '../utils/messageTemplates': templates,
   '~/utils/messageSettings': loadSource('apps/account/app/utils/messageSettings.ts'),
 }

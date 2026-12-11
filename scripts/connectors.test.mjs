@@ -352,12 +352,19 @@ test('the connector list removes with the stored revision after confirmation and
     assert.deepEqual(removal.params, { id: 'hook' })
     assert.deepEqual(removal.body, { revision: 3 })
 
-    // 经过验证的邮件连接器会一直留在列表中；经过验证的事件连接器会开启其传递功能
+    // 逐一确认测试邮件、短信和事件后能直接看到该连接器的投递记录
     await list.state.test(stored[0])
-    assert.equal(list.state.tab.value, 'providers')
+    assert.equal(list.state.tab.value, 'deliveries')
+    assert.equal(list.state.tested.value, stored[0].id)
+
+    list.state.showSection('providers')
+    await list.state.test({ ...stored[0], capability: 'sms', id: 'gateway' })
+    assert.equal(list.state.tab.value, 'deliveries')
+    assert.equal(list.state.tested.value, 'gateway')
     await list.state.test(stored[1])
-    assert.deepEqual(operations().slice(-2), [
+    assert.deepEqual(operations().slice(-3), [
       'postAdminNotificationsTest',
+      'postAdminNotificationsSmsTest',
       'postAdminConnectorsByIdTest',
     ])
     assert.equal(list.state.tab.value, 'deliveries')
@@ -486,10 +493,13 @@ test('a delivery names its destination, its next attempt and its outcome without
       { id: 2, endpoint_id: 'removed' },
     ])
     await ready
-    const { destinationName, retrying, resultLabel, kindLabels, stateLabels } = list.state
+    const { destinationName, stateLabels } = list.state
+    const row = list.workspace.mount('DeliveryHistoryRow', { delivery: { state: 'failed' } })
+    const { retrying, resultLabel, kindLabels } = row.state
     assert.equal(destinationName({ endpoint_id: 'hook' }), 'Order events')
     assert.equal(destinationName({ endpoint_id: 'removed' }), '已删除的连接器')
     assert.equal(destinationName({ endpoint_id: null }), '')
+
     assert.equal(retrying({ state: 'pending', attempts: 2 }), true)
     assert.equal(retrying({ state: 'pending', attempts: 0 }), false)
     assert.equal(retrying({ state: 'failed', attempts: 5 }), false)
@@ -504,6 +514,7 @@ test('a delivery names its destination, its next attempt and its outcome without
     assert.notEqual(resultLabel('accepted'), resultLabel(''))
     assert.equal(resultLabel('private provider response'), resultLabel('unknown'))
     assert.ok(!resultLabel('private provider response').includes('private'))
+    row.close()
   } finally {
     list.close()
   }

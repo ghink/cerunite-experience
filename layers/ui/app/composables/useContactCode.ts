@@ -76,9 +76,10 @@ export function useContactCode(
 
   // 验证码输入跟随当前挑战，接收地址或验证用途改变时一起清理
   const { challenge, code, clear: clearChallenge, issue } = useVerificationChallenge(binding)
-  const notice = computed(() =>
-    challenge.value ? t('ui.if_this_address_is_eligible_you_will_receive_a_verification') : '',
-  )
+  const notice = computed(() => {
+    if (!challenge.value) return ''
+    return binding().identifier.includes('@') ? t('ui.check_code_email') : t('ui.check_code_sms')
+  })
 
   /** 忘记已交付的代码及其重新发送延迟 */
   function clear() {

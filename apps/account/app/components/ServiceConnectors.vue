@@ -121,7 +121,7 @@ function remove(item: Connector) {
   )
 }
 
-/** 通过连接器排队测试投递，并列出被测试事件连接器的投递结果 */
+/** 提交测试后打开当前连接器的投递记录 */
 async function test(item: Connector) {
   await run(async () => {
     if (item.capability === 'email')
@@ -129,7 +129,6 @@ async function test(item: Connector) {
     else if (item.capability === 'sms')
       await sdk.call('postAdminNotificationsSmsTest', { body: { connector_id: item.id } })
     else await sdk.call('postAdminConnectorsByIdTest', { params: { id: item.id } })
-    if (item.capability !== 'webhook') return
     tested.value = item.id
     tab.value = 'deliveries'
   }, t('ui.test_queued_check_delivery_history_for_the_result'))

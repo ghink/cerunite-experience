@@ -5,7 +5,7 @@ import { loadSource } from './interaction-harness.mjs'
 import { manualClock, renderMarkup } from './shell-fixtures.mjs'
 import { rejection } from './test/api-failures.mjs'
 
-const codeNotice = '若该地址可用于此操作，你将收到验证码，请查收。'
+const codeNotice = '收到邮件后，请输入 6 位验证码。'
 
 test('the delivery notice keeps a polite live region mounted before its message arrives', async () => {
   const path = 'layers/ui/app/components/DeliveryNotice.vue'

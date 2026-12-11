@@ -74,7 +74,9 @@ export function connectorValues(
   const values: Record<string, JSONValue> = {}
   for (const field of driver?.fields ?? []) {
     if (secretField(field)) continue
-    const saved = stored?.configuration[field.key]
+    const saved =
+      stored?.configuration[field.key] ??
+      (stored && field.key === 'webhook_format' ? 'cerunite' : undefined)
     values[field.key] =
       saved === undefined ? initialValue(field) : (JSON.parse(JSON.stringify(saved)) as JSONValue)
   }

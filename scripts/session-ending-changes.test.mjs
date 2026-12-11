@@ -111,11 +111,11 @@ test('a contact change announces the sign-out and returns to the overview after 
   const workspace = accountWorkspace({ path: '/' })
   const seen = noticesAtNavigation(workspace)
   workspace.handlers.postAccountContactCode = () => ({ challenge_id: 'contact-challenge' })
-  const page = workspace.mount('apps/account/app/pages/index.vue')
+  const page = workspace.mount('apps/account/app/components/AccountContacts.vue')
   const message = '联系方式已更新。所有设备已退出，请重新登录。'
 
   try {
-    page.state.contactOpen.value = true
+    page.state.edit('email')
     page.state.identifier.value = 'new@example.test'
     await page.state.sendContact()
     assert.equal(page.state.contactNotice.value, '验证码已发送到 new@example.test，请查收。')
@@ -138,9 +138,10 @@ test('a contact change announces the sign-out and returns to the overview after 
 test('the contact notice names a complete phone number and is withdrawn when the address changes', async () => {
   const workspace = accountWorkspace({ path: '/' })
   workspace.handlers.postAccountContactCode = () => ({ challenge_id: 'contact-challenge' })
-  const page = workspace.mount('apps/account/app/pages/index.vue')
+  const page = workspace.mount('apps/account/app/components/AccountContacts.vue')
 
   try {
+    page.state.edit('sms')
     page.state.identifier.value = '+8613800000000'
     await page.state.sendContact()
     assert.deepEqual(workspace.calls.at(-1).body, { identifier: '+8613800000000' })

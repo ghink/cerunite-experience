@@ -968,7 +968,7 @@ async function signInGuidance() {
   // 提供的代码已经公开，是必需的，并且已经准备好被输入
   await until(`document.activeElement === ${code} && ${code}.required`)
   await until(
-    "Array.from(document.querySelectorAll('[role=status]')).some(node => node.textContent.includes('你将收到验证码'))",
+    "Array.from(document.querySelectorAll('[role=status]')).some(node => node.textContent.includes('收到邮件后，请输入 6 位验证码。'))",
   )
   assert.equal(await evaluate(`${submit}.disabled`), false)
   assert.equal(await evaluate(alertShown('请先获取验证码。')), false)

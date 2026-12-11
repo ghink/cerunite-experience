@@ -6,7 +6,7 @@ import { deferred } from './shell-fixtures.mjs'
 import { authenticationWorkspace, continuation, noCaptcha } from './authentication-fixtures.mjs'
 
 const request = 'a'.repeat(43)
-const codeNotice = '若该地址可用于此操作，你将收到验证码，请查收。'
+const codeNotice = '收到邮件后，请输入 6 位验证码。'
 const emailDelivery = { email: { login: true, register: true, reset: true }, sms: {} }
 const container = 'apps/account/app/components/AuthForm.vue'
 
@@ -140,6 +140,7 @@ test('code sign-in offers only configured delivery channels and withdraws disabl
     assert.deepEqual(operations(workspace), ['postAuthCode'])
     workspace.calls[0].resolve({ challenge_id: 'sent' })
     await sent.finished
+    assert.equal(state.codeNotice.value, '收到短信后，请输入 6 位验证码。')
 
     await enter(form, { delivery: { email: { login: true }, sms: {} } })
     assert.equal(state.identifierLabel.value, '电子邮箱')
