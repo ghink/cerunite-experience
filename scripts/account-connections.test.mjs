@@ -81,6 +81,28 @@ function devicePage(options = {}) {
   return { workspace, page, state: page.state, finished }
 }
 
+test('devices show a region only when a localised or English name is available', async () => {
+  const rows = [{ ...sessions[0], location: null }]
+  const { state, page } = devicePage({
+    handlers: {
+      /** 返回这一页的设备和当前可用的地区 */
+      getAccountSessions: () => pageOf(rows),
+    },
+  })
+  try {
+    await state.load()
+    assert.equal(state.locationName(null), '')
+    assert.equal(state.hasRegion.value, false)
+    rows.push({ ...sessions[1], location: { names: { 'zh-CN': ' 杭州 ', en: 'Hangzhou' } } })
+    await state.devices.refresh()
+    assert.equal(state.hasRegion.value, true)
+    assert.equal(state.locationName(rows[1].location), '杭州')
+    assert.equal(state.locationName({ names: { 'zh-CN': ' ', en: 'London' } }), 'London')
+  } finally {
+    page.close()
+  }
+})
+
 test('signing out everywhere stays available when the devices could not be read', async () => {
   const { workspace, page, state, finished } = devicePage({
     handlers: {

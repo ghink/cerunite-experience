@@ -8,13 +8,15 @@ import { renderMarkup, standIn, useLocale } from './shell-fixtures.mjs'
 const failures = loadSource('layers/ui/app/composables/useInterfaceErrors.ts', { useLocale })
 const templates = loadSource('layers/ui/app/utils/messageTemplates.ts', failures)
 const drafts = loadSource('layers/ui/app/composables/useFormDraft.ts', vue)
-const { codePointLimit } = loadSource('layers/ui/app/composables/inputValidity.ts')
+const validity = loadSource('layers/ui/app/composables/inputValidity.ts')
+const { codePointLimit } = validity
 const purposes = loadSource('layers/ui/app/composables/useMessagePurposes.ts', {
   ...vue,
   ...templates,
   useLocale,
 })
 const imports = {
+  '../composables/inputValidity': validity,
   '../i18n/runtime': loadSource('layers/ui/app/i18n/runtime.ts'),
   '../utils/messageTemplates': templates,
   '~/utils/messageSettings': loadSource('apps/account/app/utils/messageSettings.ts'),
@@ -262,6 +264,24 @@ test('both template editors show their fields under the validation names of thei
   assert.match(mail, /data-validation-field="code_mail_templates\.en\.subject"[^>]*required/)
   assert.match(mail, /data-validation-field="code_mail_templates\.en\.body"/)
   assert.ok(mail.includes('{{brand}} {{code}} {{minutes}} {{purpose}}'))
+})
+
+test('the email editor enforces its HTML budget in UTF-8 bytes', () => {
+  const editor = boundInstance(
+    messagingWorkspace(),
+    'MailTemplatesEditor',
+    { modelValue: { en: { subject: 'Code', body: '', html: '' } }, locale: 'en' },
+    { prefix: 'code_mail_templates' },
+  )
+  try {
+    const upper = 2 * 1024 * 1024
+    editor.bound.modelValue.en.html = '界'.repeat(Math.floor(upper / 3)) + 'xx'
+    assert.equal(editor.state.htmlError.value, '')
+    editor.bound.modelValue.en.html += 'x'
+    assert.ok(editor.state.htmlError.value)
+  } finally {
+    editor.close()
+  }
 })
 
 test('message routes offer the purposes of their owner and only enabled connectors', async () => {

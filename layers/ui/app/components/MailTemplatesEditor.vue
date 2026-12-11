@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { applyInputValidity, exceedsByteLimit } from '../composables/inputValidity'
 import { normaliseLocale, translate } from '../i18n/runtime'
 import type { MailTemplate } from '@cerunite/sdk/api'
-/** 允许独立发布的编辑器为现有纯文本模板增补 HTML 正文 */
-type EditableMailTemplate = MailTemplate & { html?: string }
 /** 绑定每种语言的验证邮件模板 */
-const templates = defineModel<Record<string, EditableMailTemplate>>({ required: true })
+const templates = defineModel<Record<string, MailTemplate>>({ required: true })
 /** 绑定正在编辑的语言 */
 const locale = defineModel<string>('locale', { required: true })
 /** 接收模板的验证名称前缀以及必须保持不变的语言 */
@@ -13,6 +12,12 @@ const { t } = useLocale()
 const variables = ['{{brand}}', '{{code}}', '{{minutes}}', '{{purpose}}'].join(' ')
 const locales = computed(() => Object.keys(templates.value).sort())
 const showPreview = ref(false)
+const vFieldValidity = applyInputValidity
+const htmlBody = computed(() => templates.value[locale.value]?.html ?? '')
+const htmlLimit = 2 * 1024 * 1024
+const htmlError = computed(() =>
+  exceedsByteLimit(htmlBody.value, htmlLimit) ? t('ui.email_html_too_large') : '',
+)
 const removable = computed(() => locales.value.length > 1 && locale.value !== props.fixedLocale)
 
 /** 添加了一个语言的空模板 */
@@ -34,7 +39,7 @@ const preview = computed(() => {
     minutes: '10',
     purpose: translate(normaliseLocale(locale.value) ?? 'en', 'ui.sign_in'),
   }
-  const markup = templates.value[locale.value]?.html ?? ''
+  const markup = htmlBody.value
   const policy =
     "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"
   const content = markup.replace(
@@ -72,7 +77,7 @@ const preview = computed(() => {
           :lang="locale"
           class="textarea"
           rows="5"
-          required
+          :required="!htmlBody.trim()"
           maxlength="4000"
         />
       </label>
@@ -84,7 +89,7 @@ const preview = computed(() => {
           :lang="locale"
           class="textarea font-mono"
           rows="9"
-          maxlength="65536"
+          v-field-validity="htmlError"
           spellcheck="false"
         />
         <small>{{ t('ui.email_html_hint') }}</small>

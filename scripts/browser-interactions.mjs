@@ -839,17 +839,23 @@ async function preferredSignInJourney() {
 }
 
 /** 检查横向品牌标志的实际宽度、链接名称以及是否出现重复文字 */
-async function checkBrandLogo() {
+async function checkBrandLogo(centred = false) {
   const selector = `document.querySelector('a[aria-label] img[src$="fixture-logo.svg"]')`
   await until(`${selector}?.naturalWidth > 0`)
-  const [width, text, name] = await evaluate(
+  const [width, text, name, centreOffset] = await evaluate(
     `(() => {
       const img=${selector}
       const link=img.closest('a')
-      return [img.getBoundingClientRect().width,link.textContent.trim(),link.getAttribute('aria-label')]
+      const bounds=img.getBoundingClientRect(), form=img.closest('main')?.querySelector('form')?.getBoundingClientRect()
+      return [bounds.width,link.textContent.trim(),link.getAttribute('aria-label'),
+        form ? (bounds.left + bounds.right - form.left - form.right) / 2 : null]
     })()`,
   )
   assert.ok(width > 100)
+  if (centred) {
+    assert.notEqual(centreOffset, null)
+    assert.ok(Math.abs(centreOffset) <= 1, `Logo offset: ${centreOffset}px`)
+  }
   assert.equal(text, '')
   assert.ok(name)
 }
@@ -863,7 +869,19 @@ async function authenticationRestart() {
   const identifier = 'document.querySelector(\'input[aria-label="用户名、邮箱或手机号"]\')'
   const password = "document.querySelector('input[autocomplete=current-password]')"
   await until(identifier)
-  await checkBrandLogo()
+
+  // 在桌面和手机宽度下比较图片与登录表单的实际中心
+  for (const width of [1280, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await until(`window.innerWidth === ${width}`)
+    await checkBrandLogo(true)
+  }
+
   await input(identifier, 'fixture@example.test')
   await input(password, 'synthetic-login-password')
   await click('登录')

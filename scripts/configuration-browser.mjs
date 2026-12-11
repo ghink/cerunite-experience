@@ -414,6 +414,28 @@ async function messageValidation() {
   assert.equal(await evaluate('document.querySelectorAll("[aria-invalid=true]").length'), 0)
 }
 
+/** 在浏览器里清空纯文本，保存超过旧配额的 HTML，并检查空模板仍会被拦截 */
+async function htmlOnlyMail() {
+  rejectedField = ''
+  await send('Page.navigate', { url: origin + '/admin/messaging?tab=email&ui_locales=en' })
+  const body = 'code_mail_templates.en.body'
+  const html = 'code_mail_templates.en.html'
+  await until(`${field(body)}?.value === '{{code}}'`)
+  const before = mutations
+  await input(body, '')
+  await submit()
+  await focused(body)
+  assert.equal(mutations, before)
+
+  // 在实际表单中粘贴大型正文，检查输入和提交都不会截断内容
+  const markup = '<p>{{code}}</p>' + 'A'.repeat(100 * 1024)
+  await input(html, markup)
+  await until(`!${field(body)}.required && ${field(html)}.checkValidity()`)
+  assert.equal(await evaluate(`${field(html)}.value.length`), markup.length)
+  await submit()
+  await until(() => mutations === before + 1)
+}
+
 /** 验证身份设置约束和实际设置页面中的翻译品牌信息 */
 async function settingsValidation() {
   await send('Page.navigate', { url: origin + '/admin/settings?ui_locales=en' })
@@ -521,6 +543,7 @@ try {
   await applicationValidation()
   await logoutDeliveryHistory()
   await messageValidation()
+  await htmlOnlyMail()
   await settingsValidation()
   assert.deepEqual(failures, [])
   process.stdout.write(

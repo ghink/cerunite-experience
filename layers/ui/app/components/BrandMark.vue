@@ -17,14 +17,14 @@ watch(logo, () => {
 <template>
   <NuxtLink
     to="/"
-    class="inline-flex max-w-full items-center"
+    class="inline-flex w-fit min-w-0 items-center justify-center"
+    :class="compact ? 'max-w-[min(42px,100%)]' : 'max-w-[min(11rem,100%)]'"
     :aria-label="t('ui.0_home', { 0: brand })"
     ><img
       v-if="logo && !failed"
       :src="logo"
       alt=""
-      class="block h-[42px] w-auto object-contain"
-      :class="compact ? 'max-w-[42px]' : 'max-w-[min(11rem,100%)]'"
+      class="block h-[42px] w-auto min-w-0 max-w-full object-contain object-center"
       referrerpolicy="no-referrer"
       @error="failed = true" /><span v-else class="brand-mark" :class="{ light }"
       ><span v-if="brand !== 'Cerunite 壹枢'" class="text-xl font-semibold" aria-hidden="true">{{

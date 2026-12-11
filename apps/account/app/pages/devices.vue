@@ -15,6 +15,7 @@ const devices = usePagedQuery({
   read: (_filters, page, signal) => sdk.call('getAccountSessions', { signal, query: { page } }),
 })
 const { items: sessions, start: load, page, total } = devices
+const hasRegion = computed(() => sessions.value.some((session) => locationName(session.location)))
 const methods = useTranslated<Record<string, string>>(() => ({
   password: t('ui.password_2'),
   email_code: t('ui.verification_code_2'),
@@ -133,7 +134,7 @@ function deviceName(ua: string) {
               {{ session.ip || t('ui.unknown_ip') }} · {{ methodName(session.method)
               }}{{ session.mfa ? t('ui.two_step_verification_completed') : '' }}
             </p>
-            <p class="muted mt-2 text-xs">
+            <p v-if="locationName(session.location)" class="muted mt-2 text-xs">
               {{ t('ui.approximate_region_0', { 0: locationName(session.location) }) }}
             </p>
             <p class="muted mt-2 text-xs">
@@ -171,7 +172,9 @@ function deviceName(ua: string) {
       <AppIcon name="shield" class="shrink-0" :size="18" />
       <p class="text-xs leading-relaxed">
         {{ t('ui.unrecognised_device_sign_it_out_now_then_change_your_password') }}
-        {{ t('ui.regions_are_estimated_from_ip_addresses_and_may_reflect_a') }}
+        <span v-if="hasRegion">{{
+          t('ui.regions_are_estimated_from_ip_addresses_and_may_reflect_a')
+        }}</span>
       </p>
     </div>
   </div>

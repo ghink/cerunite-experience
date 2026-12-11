@@ -131,11 +131,7 @@ function managedAccount(options = {}) {
       },
     }),
 
-    /** 提供会话位置命名 */
-    useSessionLocation: () => ({
-      /** 返回一个空的位置名称 */
-      locationName: () => '',
-    }),
+    ...loadSource('layers/ui/app/composables/useSessionLocation.ts', workspace.globals),
     /** 提供公共配置，允许上传头像 */
     usePublicConfig: () => ({ data: vue.ref({ avatar_upload_enabled: true }) }),
   }
@@ -745,6 +741,23 @@ test('deleting the account asks for its UID and sends the confirmed UID', async 
     assert.equal(account.workspace.navigation.at(-1), '/admin/users')
   } finally {
     security.close()
+    account.close()
+  }
+})
+
+test('the admin session list omits the region note when the page has no location', async () => {
+  const account = managedAccount()
+  account.server.sessions.push({ id: 'session', audience: 'account', method: 'password' })
+  const sessions = account.section('AdminUserSessions')
+  try {
+    await sessions.state.history.start()
+    assert.equal(sessions.state.hasRegion.value, false)
+    account.server.sessions[0].location = { names: { en: 'London' } }
+    await sessions.state.history.refresh()
+    assert.equal(sessions.state.hasRegion.value, true)
+    assert.equal(sessions.state.locationName(sessions.state.items.value[0].location), 'London')
+  } finally {
+    sessions.close()
     account.close()
   }
 })

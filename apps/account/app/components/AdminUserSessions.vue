@@ -17,6 +17,7 @@ const history = usePagedQuery({
     }),
 })
 const { items, page, total } = history
+const hasRegion = computed(() => items.value.some((session) => locationName(session.location)))
 onMounted(history.start)
 const { busy, error, success, mutate } = useAdminUserMutation(() => props.editor)
 const audiences: Record<string, string> = useTranslated(() => ({
@@ -113,14 +114,16 @@ function logoutAll() {
         </div>
         <dl class="muted mt-4 grid gap-2 text-xs sm:grid-cols-2">
           <div>{{ t('ui.ip_0', { 0: session.ip || '—' }) }}</div>
-          <div>{{ t('ui.approximate_region_0', { 0: locationName(session.location) }) }}</div>
+          <div v-if="locationName(session.location)">
+            {{ t('ui.approximate_region_0', { 0: locationName(session.location) }) }}
+          </div>
           <div>{{ t('ui.signed_in_0', { 0: displayDate(session.created_at) }) }}</div>
           <div>{{ t('ui.verified_0', { 0: displayDate(session.auth_time) }) }}</div>
           <div>{{ t('ui.expires_0', { 0: displayDate(session.expires_at) }) }}</div>
         </dl>
       </div>
     </ReadState>
-    <p v-if="items.length" class="muted px-6 pb-5 text-xs">
+    <p v-if="hasRegion" class="muted px-6 pb-5 text-xs">
       {{ t('ui.regions_are_estimated_from_ip_addresses_and_may_reflect_a') }}
     </p>
     <PageControls
