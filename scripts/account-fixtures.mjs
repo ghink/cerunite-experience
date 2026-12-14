@@ -240,8 +240,9 @@ function serverSessions(user) {
 /** 提供浏览器通行密钥提示功能，这些提示会使用测试数据响应，或者按照给定的脚本执行 */
 export function passkeyBrowser(prompts, script = {}) {
   /** 记录一个提示并对其进行响应，否则将如同脚本控制的浏览器那样失败 */
-  async function answer(kind) {
+  async function answer(kind, options) {
     prompts.push(kind)
+    script.inspect?.(options.optionsJSON)
     if (script.failure) throw script.failure
     return { id: 'fixture-credential' }
   }
@@ -252,9 +253,9 @@ export function passkeyBrowser(prompts, script = {}) {
     browserSupportsWebAuthnAutofill: async () => script.autofill === true,
     /** 响应登录提示 */
     startAuthentication: (options) =>
-      answer(options?.useBrowserAutofill ? 'autofill' : 'assertion'),
+      answer(options?.useBrowserAutofill ? 'autofill' : 'assertion', options),
     /** 响应注册请求 */
-    startRegistration: () => answer('registration'),
+    startRegistration: (options) => answer('registration', options),
     WebAuthnAbortService: {
       /** 记录当前提示的取消操作 */
       cancelCeremony: () => prompts.push('cancelled'),
@@ -363,7 +364,7 @@ export function actionFeedback(workspace, options) {
 export function allowPasskey(workspace, restored) {
   /** 发送一个测试数据通行密钥质询 */
   function begin() {
-    return { challenge_id: 'passkey-challenge', publicKey: {} }
+    return { challenge_id: 'passkey-challenge', public_key: {} }
   }
   /** 接受测试数据断言并恢复会话 */
   function finish() {

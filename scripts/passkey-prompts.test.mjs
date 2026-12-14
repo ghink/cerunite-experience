@@ -13,7 +13,10 @@ import { useLocale } from './shell-fixtures.mjs'
 
 const failures = loadSource('layers/ui/app/composables/useInterfaceErrors.ts', { useLocale })
 const administrator = fixtureAccount({ uid: 'administrator', admin: true, totp_enabled: true })
-const challenge = { challenge_id: 'passkey-challenge', publicKey: {} }
+const challenge = {
+  challenge_id: 'passkey-challenge',
+  public_key: { rpId: 'accounts.example', allowCredentials: [] },
+}
 const unavailable = '此浏览器或设备暂时无法使用通行密钥，请改用其他方式。'
 
 /** 在服务不可用时，拒绝读取操作 */
@@ -35,7 +38,11 @@ function passkeyPrompts(script = {}) {
 }
 
 test('an answered prompt becomes the input that completes its challenge', async () => {
-  const passkeys = passkeyPrompts()
+  const options = []
+  const passkeys = passkeyPrompts({
+    /** 记录实际传给浏览器的 WebAuthn 选项 */
+    inspect: (value) => options.push(value),
+  })
   assert.equal(passkeys.passkeysSupported(), true)
   assert.deepEqual(await passkeys.passkeyAssertion(challenge), {
     challenge_id: 'passkey-challenge',
@@ -46,6 +53,7 @@ test('an answered prompt becomes the input that completes its challenge', async 
     credential: { id: 'fixture-credential' },
     name: 'Laptop',
   })
+  assert.deepEqual(options, [challenge.public_key, challenge.public_key])
   assert.deepEqual(passkeys.prompts, ['assertion', 'registration'])
   assert.equal(passkeyPrompts({ supported: false }).passkeysSupported(), false)
 })

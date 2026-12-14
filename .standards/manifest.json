@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "sourceDigest": "95708a38d615d76279d56ffe731348955d81b96e4def61eed34ca724c97a3367",
+  "sourceDigest": "05f6ce356cc97b04ed732e1cf1a7a02a236a34b367eacd286ecee638bd20b113",
   "project": "cerunite-experience",
   "go": false,
   "script": true,
@@ -20,7 +20,7 @@
     "project-rules.md": "3f3c3340c2a6384e479c4c8068a6a973d2615d0903cc369afebb120306d4dd2b",
     "package.json": "abe2413ddc7131d3cbac28b79c2074b9b9afa90de8ed45dd3c0b3e8001b521fd",
     "package-lock.json": "c883f8445914cc9fcb2e8b726bfefaaae6a911d23d2a4ba90e4c7888d0fdbc83",
-    "cspell.json": "ab90e596a1e24f0ee48ec142e40724f9717c797a6557049353566c3a7df4a036",
+    "cspell.json": "dbeb3dc332f7d653e5b44754b614da7c96f9316535349944b4dbdd1919aaa314",
     ".gitignore": "4d56952b0fb13bf8f9b6c13a6d4c34a075bac3af447636a1df4335d7576e2f97"
   }
 }

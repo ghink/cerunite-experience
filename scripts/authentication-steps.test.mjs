@@ -865,7 +865,7 @@ async function passkeySignIn(workspace) {
   const flow = continuation()
   const step = workspace.step('PasskeyLogin', {}, { complete: flow.complete })
   const signing = await begin(step.state.authenticate)
-  workspace.calls[0].resolve({ challenge_id: 'passkey-challenge', publicKey: {} })
+  workspace.calls[0].resolve({ challenge_id: 'passkey-challenge', public_key: {} })
   await settle()
   return { step, signing, results: flow.results }
 }
@@ -900,7 +900,7 @@ test('passkey autofill leaves the form available until the user selects a creden
     const signing = step.state.offerAutofill()
     await settle()
     assert.equal(step.state.busy.value, false)
-    workspace.calls[0].resolve({ challenge_id: 'conditional-challenge', publicKey: {} })
+    workspace.calls[0].resolve({ challenge_id: 'conditional-challenge', public_key: {} })
     await settle()
     assert.deepEqual(workspace.prompts, ['autofill'])
     assert.equal(workspace.calls[1].body.challenge_id, 'conditional-challenge')

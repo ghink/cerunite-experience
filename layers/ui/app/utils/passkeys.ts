@@ -51,7 +51,7 @@ export async function passkeyAssertion(
   challenge: PasskeyChallenge,
   useBrowserAutofill = false,
 ): Promise<PasskeyInput | null> {
-  const optionsJSON = challenge.publicKey as unknown as PublicKeyCredentialRequestOptionsJSON
+  const optionsJSON = challenge.public_key as unknown as PublicKeyCredentialRequestOptionsJSON
   const credential = await prompt(() => startAuthentication({ optionsJSON, useBrowserAutofill }))
   return credential && { challenge_id: challenge.challenge_id, credential }
 }
@@ -61,7 +61,7 @@ export async function passkeyRegistration(
   challenge: PasskeyChallenge,
   name: string,
 ): Promise<PasskeyInput | null> {
-  const optionsJSON = challenge.publicKey as unknown as PublicKeyCredentialCreationOptionsJSON
+  const optionsJSON = challenge.public_key as unknown as PublicKeyCredentialCreationOptionsJSON
   const credential = await prompt(() => startRegistration({ optionsJSON }), {
     InvalidStateError: ErrPasskeyRegistered,
   })
