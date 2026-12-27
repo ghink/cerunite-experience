@@ -288,9 +288,11 @@ async function rebase() {
           >
             {{ t('ui.copy') }}
           </button>
-          <span role="status" :class="uidCopyFailed ? 'text-error' : 'text-primary'">{{
-            uidCopied
-          }}</span>
+          <span
+            role="status"
+            :class="[uidCopyFailed ? 'text-error' : 'text-primary', !uidCopied && 'sr-only']"
+            >{{ uidCopied }}</span
+          >
           <span v-if="user?.created_at" aria-hidden="true">·</span>
           <span v-if="user?.created_at">{{
             t('ui.joined') + ' ' + displayDate(user.created_at)

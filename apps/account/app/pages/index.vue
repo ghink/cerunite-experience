@@ -131,7 +131,7 @@ onScopeDispose(() => {
               <span
                 role="status"
                 class="text-xs"
-                :class="uidFailed ? 'text-error' : 'text-primary'"
+                :class="[uidFailed ? 'text-error' : 'text-primary', !uidStatus && 'sr-only']"
                 >{{ uidStatus }}</span
               >
             </span>

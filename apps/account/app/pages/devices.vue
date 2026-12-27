@@ -128,7 +128,8 @@ async function revokeBatch(
         }
       } catch (failure) {
         if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
-          if (succeeded > 0 && isMounted()) await devices.refresh()
+          if (succeeded > 0 && isMounted() && !authenticationRequired(failure))
+            await devices.refresh()
           throw failure
         }
         if (!firstFailure) firstFailure = failure

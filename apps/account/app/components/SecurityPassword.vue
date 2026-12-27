@@ -184,7 +184,7 @@ async function changePassword() {
             :aria-describedby="invalid === 'confirmation' ? feedbackID : undefined"
             required
         /></label>
-        <div class="space-y-3 sm:col-span-3">
+        <div class="space-y-3 sm:col-span-full">
           <FormFeedback :id="feedbackID" :error="error" />
           <p id="security-password-consequence" class="text-xs leading-relaxed text-warning">
             {{
