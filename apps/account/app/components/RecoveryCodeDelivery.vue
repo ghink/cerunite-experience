@@ -8,6 +8,7 @@ const { t } = useLocale()
   <OneTimeSecret
     v-if="recovery.source.value === source"
     class="mt-6"
+    heading="h4"
     lines
     :value="recovery.codes.value.join('\n')"
     :title="t('ui.keep_your_recovery_codes_safe')"

@@ -87,6 +87,7 @@ async function revoke(session: AccountSession) {
     !(await confirm({ title: t('ui.sign_out_device'), message, action: t('ui.sign_out_device') }))
   )
     return
+  if (!isMounted()) return
 
   // 服务端会指明结束的是不是当前会话，据此选择退出账号或只刷新设备列表
   await run(async () => {
@@ -109,14 +110,17 @@ async function revokeBatch(
     danger: true,
   })
   if (!confirmed || !isMounted()) return
+  const remainingIds = new Set(targets.map((session) => session.id))
   await run(async () => {
     let succeeded = 0
     const failedSessions: string[] = []
     let firstFailure: unknown
-    for (const session of targets) {
+    const batchTargets = Array.from(remainingIds)
+    for (const id of batchTargets) {
       if (!isMounted()) return
       try {
-        const result = await sdk.call('deleteAccountSessionsById', { params: { id: session.id } })
+        const result = await sdk.call('deleteAccountSessionsById', { params: { id } })
+        remainingIds.delete(id)
         succeeded++
         if (result.current_session_ended) {
           await completeLogout(result)
@@ -124,18 +128,21 @@ async function revokeBatch(
         }
       } catch (failure) {
         if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
+          if (succeeded > 0 && isMounted()) await devices.refresh()
           throw failure
         }
         if (!firstFailure) firstFailure = failure
-        failedSessions.push(session.id)
+        failedSessions.push(id)
       }
     }
     if (!isMounted()) return
     const refreshed = await devices.refresh()
     if (!isMounted()) return
-    failedIds.value = failedSessions
-    selectedIds.value = failedSessions
-    if (failedSessions.length === targets.length) {
+    const validIds = new Set(otherSessions.value.map((session) => session.id))
+    const survivingFailed = failedSessions.filter((id) => validIds.has(id))
+    failedIds.value = survivingFailed
+    selectedIds.value = survivingFailed
+    if (failedSessions.length === batchTargets.length) {
       throw firstFailure
     }
     if (failedSessions.length > 0) {
@@ -188,7 +195,7 @@ async function revokeAll() {
     phraseLabel: t('ui.enter_the_following_text_to_confirm'),
     danger: true,
   })
-  if (!confirmed) return
+  if (!confirmed || !isMounted()) return
   await run(async () => {
     const result = await sdk.call('postAccountLogoutAll')
     await completeLogout(result)
@@ -324,9 +331,11 @@ function deviceIcon(ua: string) {
 
         <div
           v-if="otherSessions.length"
-          class="flex flex-wrap items-center justify-between gap-3 bg-base-200/50 px-6 py-2.5"
+          class="flex flex-wrap items-center gap-3 bg-base-200/50 px-5 py-2.5 sm:px-6"
         >
-          <label class="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-muted">
+          <label
+            class="-ml-2.5 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center sm:ml-0 sm:min-h-0 sm:min-w-0"
+          >
             <input
               type="checkbox"
               class="checkbox checkbox-sm"
@@ -335,24 +344,30 @@ function deviceIcon(ua: string) {
               :disabled="busy"
               @change="toggleSelectAll"
             />
-            <h2 class="text-xs font-semibold tracking-normal text-muted">
-              {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
-            </h2>
           </label>
+          <h2 class="text-xs font-semibold tracking-normal text-muted">
+            {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
+          </h2>
         </div>
         <article
           v-for="session in otherSessions"
           :key="session.id"
           class="flex flex-wrap items-start gap-4 p-5 sm:px-6"
         >
-          <input
-            type="checkbox"
-            class="checkbox checkbox-sm mt-3 shrink-0"
-            :checked="selectedIds.includes(session.id)"
-            :aria-label="t('ui.select_device_for_sign_out', { 0: deviceName(session.user_agent) })"
-            :disabled="busy"
-            @change="toggleSelected(session.id)"
-          />
+          <label
+            class="-ml-2.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center sm:ml-0 sm:mt-3 sm:min-h-0 sm:min-w-0"
+          >
+            <input
+              type="checkbox"
+              class="checkbox checkbox-sm"
+              :checked="selectedIds.includes(session.id)"
+              :aria-label="
+                t('ui.select_device_for_sign_out', { 0: deviceName(session.user_agent) })
+              "
+              :disabled="busy"
+              @change="toggleSelected(session.id)"
+            />
+          </label>
           <span
             class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
           >

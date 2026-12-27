@@ -28,6 +28,7 @@ const codeTab = ref<HTMLButtonElement | null>(null)
 const panelId = useId()
 const passwordTabId = useId()
 const codeTabId = useId()
+const passwordInputId = useId()
 const { page: alternative, note: noteAlternative, clear: clearAlternative } = useEntryAlternative()
 const contact = useContactCode(
   () => ({ identifier: identifier.value, purpose: 'login', request_id: request.value }),
@@ -53,6 +54,7 @@ watch(
   () => {
     choice.value = undefined
     showPassword.value = false
+    shaking.value = false
   },
   { flush: 'sync' },
 )
@@ -76,6 +78,7 @@ watch(
   method,
   (current) => {
     showPassword.value = false
+    shaking.value = false
     emit('update:method', current)
   },
   { immediate: true },
@@ -91,6 +94,7 @@ function sendCode() {
 function withdraw() {
   contact.clear()
   clearAlternative()
+  shaking.value = false
   error.value = ''
 }
 
@@ -132,10 +136,12 @@ async function submit() {
         } catch (failure) {
           if (current()) {
             noteAlternative(failure)
-            shaking.value = false
-            void nextTick(() => {
-              shaking.value = true
-            })
+            if (method.value === 'password') {
+              shaking.value = false
+              void nextTick(() => {
+                shaking.value = true
+              })
+            }
           }
           throw failure
         } finally {
@@ -256,10 +262,11 @@ defineExpose({ focusIdentifier })
         :disabled="busy || !canSendCode"
         @send="sendCode"
       />
-      <label v-else class="field"
-        >{{ t('ui.password') }}
+      <div v-else class="field">
+        <label :for="passwordInputId">{{ t('ui.password') }}</label>
         <div class="u403-pw-wrap" :class="{ 'is-shake': shaking }" @animationend="shaking = false">
           <input
+            :id="passwordInputId"
             ref="passwordField"
             v-model="password"
             name="password"
@@ -289,28 +296,27 @@ defineExpose({ focusIdentifier })
             </svg>
           </button>
         </div>
-      </label>
+      </div>
       <FormFeedback :error="error" />
       <EntryAlternative :page="alternative" />
-      <div
-        v-if="codeAvailable || method === 'password'"
-        class="flex flex-wrap items-center justify-between gap-3 text-xs"
+      <button
+        v-if="codeAvailable"
+        type="button"
+        data-login-switch
+        class="sr-only"
+        aria-hidden="true"
+        tabindex="-1"
+        @click="switchMethod"
       >
-        <button
-          v-if="codeAvailable"
-          type="button"
-          data-login-switch
-          class="sr-only"
-          aria-hidden="true"
-          tabindex="-1"
-          @click="switchMethod"
-        >
-          {{ method === 'password' ? t('ui.switch_to_code') : t('ui.switch_to_password') }}
-        </button>
+        {{ method === 'password' ? t('ui.switch_to_code') : t('ui.switch_to_password') }}
+      </button>
+      <div
+        v-if="method === 'password'"
+        class="flex flex-wrap items-center justify-end gap-3 text-xs"
+      >
         <NuxtLink
-          v-if="method === 'password'"
           :to="{ path: '/reset', query: preserve }"
-          class="ml-auto inline-flex min-h-10 items-center font-medium text-primary hover:underline sm:min-h-0"
+          class="inline-flex min-h-10 items-center font-medium text-primary hover:underline sm:min-h-0"
           >{{ t('ui.forgot_password') }}</NuxtLink
         >
       </div>

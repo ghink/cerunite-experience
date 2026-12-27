@@ -52,12 +52,14 @@ function openCreate() {
 /** 关闭新建令牌弹窗 */
 function closeCreate() {
   if (busy.value) return
+  error.value = ''
   createOpen.value = false
   createModal.value?.close()
 }
 
 /** 同步弹窗关闭后的本地状态 */
 function onCreateClosed() {
+  if (createOpen.value) error.value = ''
   createOpen.value = false
 }
 

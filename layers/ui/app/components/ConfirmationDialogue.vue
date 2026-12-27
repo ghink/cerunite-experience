@@ -45,6 +45,7 @@ async function present(decision: typeof pending.value) {
 
   // 等对话框渲染后再设置焦点，须输入确认词时定位到输入框，其余情况默认选中取消
   await nextTick()
+  if (pending.value !== decision) return
   if (!modal.value?.open) modal.value?.showModal()
   if (decision.phrase) phraseInput.value?.focus()
   else decline.value?.focus()

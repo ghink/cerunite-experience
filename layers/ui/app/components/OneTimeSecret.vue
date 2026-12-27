@@ -2,16 +2,20 @@
 <script setup lang="ts">
 const { t } = useLocale()
 /** 接收一次显示的秘密信息，包含展示该信息的文本以及可选的下载名称 */
-const props = defineProps<{
-  value: string
-  title: string
-  hint: string
-  label: string
-  filename?: string
-  lines?: boolean
-  downloadAction?: () => void
-  downloadLabel?: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    value: string
+    title: string
+    hint: string
+    label: string
+    filename?: string
+    lines?: boolean
+    downloadAction?: () => void
+    downloadLabel?: string
+    heading?: 'h2' | 'h3' | 'h4'
+  }>(),
+  { heading: 'h2' },
+)
 /** 表示秘密已存储，可以从此页面移除 */
 const emit = defineEmits<{ acknowledged: [] }>()
 const reveal = ref(props.lines)
@@ -93,9 +97,9 @@ function download() {
   outcome.value = t('ui.downloaded_move_the_file_somewhere_safe')
 }
 
-/** 在用户尚未复制或下载前要求二次确认，避免误关丢失明文 */
+/** 在用户尚未复制或下载前要求二次确认，防止双击误关丢失明文 */
 function requestClose() {
-  if (saved.value || confirmingClose.value) {
+  if (saved.value) {
     confirmingClose.value = false
     emit('acknowledged')
     return
@@ -120,7 +124,7 @@ function confirmClose() {
   >
     <div class="flex items-start justify-between gap-3">
       <div>
-        <h2 class="section-title">{{ title }}</h2>
+        <component :is="heading" class="section-title">{{ title }}</component>
         <p class="mt-1.5 text-sm leading-relaxed">{{ hint }}</p>
       </div>
       <span class="pill pill-warn shrink-0">{{ t('ui.shown_only_once') }}</span>
@@ -198,7 +202,7 @@ function confirmClose() {
       <div class="flex items-center gap-2">
         <button
           type="button"
-          class="btn btn-ghost min-h-9 sm:btn-xs sm:min-h-0"
+          class="btn btn-ghost min-h-10 sm:btn-xs sm:min-h-0"
           @click="confirmingClose = false"
         >
           {{ t('ui.cancel') }}
@@ -206,7 +210,7 @@ function confirmClose() {
         <button
           type="button"
           data-confirm-close
-          class="btn btn-error min-h-9 sm:btn-xs sm:min-h-0"
+          class="btn btn-error min-h-10 sm:btn-xs sm:min-h-0"
           @click="confirmClose"
         >
           {{ t('ui.discard_and_close') }}
