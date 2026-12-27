@@ -1383,6 +1383,7 @@ async function initialPasswordCollection() {
   assert.equal(await evaluate('window.location.pathname'), '/admin/users')
   assert.equal(await evaluate(`${secret}.value`), 'synthetic-created-password')
   await click('已保存，关闭')
+  await click('仍要关闭')
   await until(`!${secret}`)
 
   // 对从账号详细信息中颁发的密码应用相同的集合保护机制
@@ -1410,6 +1411,7 @@ async function initialPasswordCollection() {
   await until(() => prompts.length > resetPrompts)
   assert.equal(await evaluate(`${secret}.value`), 'synthetic-reset-password')
   await click('已保存，关闭')
+  await click('仍要关闭')
   await until(`!${secret}`)
 }
 
