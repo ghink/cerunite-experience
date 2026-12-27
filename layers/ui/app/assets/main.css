@@ -83,7 +83,7 @@
 :root {
   --ui-canvas: #f5f7f7;
   --ui-muted: #556a6e;
-  --ui-control-border: #8fa3a6;
+  --ui-control-border: #758b8e;
   --ui-topbar: #ffffffed;
   --ui-selection: #eaf3ef;
   --ui-error-soft: #fff1f2;
@@ -127,7 +127,7 @@
   --ux-shadow-strong: rgba(10, 34, 36, 0.24);
   --ux-grad: linear-gradient(120deg, #0d6668, #148b8e 55%, #1bb896);
   --ux-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ux-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --ux-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 [data-theme='cerunite-dark'] {
   --ui-canvas: #141d20;

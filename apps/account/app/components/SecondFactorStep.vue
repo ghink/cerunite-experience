@@ -15,7 +15,13 @@ const selectionEnd = ref(0)
 const guard = useAttemptGuard(() => props.challengeId, clearSecrets)
 const recoveryMode = computed(() => code.value.length > 6 || /[^0-9]/.test(code.value))
 const digits = computed(() => Array.from({ length: 6 }, (_, index) => code.value[index] ?? ''))
-const activeIndex = computed(() => Math.min(5, selectionStart.value))
+const activeIndex = computed(() => Math.min(5, Math.min(code.value.length, selectionStart.value)))
+
+watch(code, (next) => {
+  const len = next.length
+  if (selectionStart.value > len) selectionStart.value = len
+  if (selectionEnd.value > len) selectionEnd.value = len
+})
 
 /** 同步光标与选区范围到 6 格验证器视图 */
 function syncSelection() {
@@ -26,6 +32,17 @@ function syncSelection() {
   const end = el.selectionEnd ?? start
   selectionStart.value = Math.min(len, Math.max(0, start))
   selectionEnd.value = Math.min(len, Math.max(selectionStart.value, end))
+}
+
+/** 粘贴含空格的 6 位验证器数字（如 "123 456"）时去掉空白，避免误切换恢复码模式 */
+function onPaste(event: ClipboardEvent) {
+  const pasted = event.clipboardData?.getData('text') || ''
+  const compact = pasted.replace(/\s+/g, '')
+  if (/^\d{1,6}$/.test(compact) && compact !== pasted.trim()) {
+    event.preventDefault()
+    code.value = compact
+    void nextTick(syncSelection)
+  }
 }
 
 /** 判断指定格是否处于选区内 */
@@ -41,6 +58,8 @@ function isSelected(index: number) {
 /** 清除输入的代码和之前尝试的结果 */
 function clearSecrets() {
   code.value = ''
+  selectionStart.value = 0
+  selectionEnd.value = 0
   error.value = ''
 }
 
@@ -92,6 +111,7 @@ function restart() {
             maxlength="32"
             @focus="onFocus"
             @blur="focused = false"
+            @paste="onPaste"
             @input="syncSelection"
             @keyup="syncSelection"
             @click="syncSelection"
@@ -140,30 +160,41 @@ function restart() {
   height: 52px;
   display: grid;
   place-items: center;
+  border: 1px solid var(--ux-line-2);
   border-radius: 12px;
   background: var(--ux-surface);
-  box-shadow: inset 0 0 0 1px var(--ux-line-2);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 21px;
   font-weight: 650;
   color: var(--ux-ink);
   transition:
-    box-shadow 0.2s var(--ux-ease),
-    background-color 0.2s var(--ux-ease);
+    border-color 0.16s var(--ease-out),
+    box-shadow 0.16s var(--ease-out),
+    background-color 0.16s var(--ease-out);
 }
 .u406-mfa-box.is-fill {
   background: var(--ux-surface-2);
-  box-shadow: inset 0 0 0 1px var(--ux-ink-3);
+  border-color: var(--ux-ink-3);
 }
 .u406-mfa-box.is-sel {
   background: var(--ux-accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--ux-accent);
+  border-color: var(--ux-accent);
 }
 .u406-mfa-box.is-cur {
-  box-shadow:
-    inset 0 0 0 1.5px var(--ux-accent),
-    0 0 0 4px var(--ux-accent-soft);
+  border-color: var(--ux-accent);
+  box-shadow: 0 0 0 3px var(--ux-accent-soft);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .u406-mfa-box {
+    border-color: CanvasText;
+  }
+  .u406-mfa-box.is-cur {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .u406-mfa-box {

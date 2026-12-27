@@ -4,6 +4,7 @@ const { t } = useLocale()
 const { branding, name: brand, tagline } = useBranding()
 const { data: publicConfig } = usePublicConfig()
 const root = ref<HTMLElement | null>(null)
+const glowGrid = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const hasCustomLogo = computed(() =>
   Boolean(branding.value.brand_logo_light_url || branding.value.brand_logo_url),
@@ -24,6 +25,8 @@ let resizeObserver: ResizeObserver | null = null
 let intersectionObserver: IntersectionObserver | null = null
 let desktopQuery: MediaQueryList | null = null
 let motionQuery: MediaQueryList | null = null
+let onDesktopChange: ((event: MediaQueryListEvent) => void) | null = null
+let onMotionChange: ((event: MediaQueryListEvent) => void) | null = null
 let cachedRect: DOMRect | null = null
 let reduceMotion = false
 let desktop = false
@@ -144,6 +147,7 @@ onMounted(() => {
   function run() {
     if (!desktop || reduceMotion || !visible) {
       stop()
+      if (reduceMotion) cx?.clearRect(0, 0, width, height)
       return
     }
     if (!beams.length) {
@@ -160,12 +164,12 @@ onMounted(() => {
     }
   }
 
-  const onDesktopChange = (event: MediaQueryListEvent) => {
+  onDesktopChange = (event: MediaQueryListEvent) => {
     desktop = event.matches
     size()
     run()
   }
-  const onMotionChange = (event: MediaQueryListEvent) => {
+  onMotionChange = (event: MediaQueryListEvent) => {
     reduceMotion = event.matches
     run()
   }
@@ -187,37 +191,36 @@ onMounted(() => {
     intersectionObserver.observe(el)
   }
   run()
-
-  onScopeDispose(() => {
-    stop()
-    desktopQuery?.removeEventListener('change', onDesktopChange)
-    motionQuery?.removeEventListener('change', onMotionChange)
-    window.removeEventListener('scroll', updateRect)
-  })
 })
 
 onBeforeUnmount(() => {
-  if (raf) cancelAnimationFrame(raf)
+  if (raf) {
+    cancelAnimationFrame(raf)
+    raf = 0
+  }
   resizeObserver?.disconnect()
   intersectionObserver?.disconnect()
+  if (onDesktopChange) desktopQuery?.removeEventListener('change', onDesktopChange)
+  if (onMotionChange) motionQuery?.removeEventListener('change', onMotionChange)
+  window.removeEventListener('scroll', updateRect)
 })
 
-/** 在桌面端指针移动时点亮局部网格 */
+/** 在桌面端指针移动时点亮局部网格，仅更新网格覆层变量避免整棵子树样式重算 */
 function onPointerMove(event: PointerEvent) {
-  const el = root.value
-  if (!el || !desktop || reduceMotion) return
+  const grid = glowGrid.value
+  if (!grid || !desktop || reduceMotion) return
   if (!cachedRect) updateRect()
   if (!cachedRect) return
-  el.style.setProperty('--mx', `${Math.round(event.clientX - cachedRect.left)}px`)
-  el.style.setProperty('--my', `${Math.round(event.clientY - cachedRect.top)}px`)
+  grid.style.setProperty('--mx', `${Math.round(event.clientX - cachedRect.left)}px`)
+  grid.style.setProperty('--my', `${Math.round(event.clientY - cachedRect.top)}px`)
 }
 
 /** 指针离开时收起聚光灯效果 */
 function onPointerLeave() {
-  const el = root.value
-  if (!el) return
-  el.style.setProperty('--mx', '-240px')
-  el.style.setProperty('--my', '-240px')
+  const grid = glowGrid.value
+  if (!grid) return
+  grid.style.setProperty('--mx', '-240px')
+  grid.style.setProperty('--my', '-240px')
 }
 </script>
 <template>
@@ -230,7 +233,7 @@ function onPointerLeave() {
   >
     <div class="u226-bg" aria-hidden="true">
       <div class="u226-gd" />
-      <div class="u226-gl hidden lg:block" />
+      <div ref="glowGrid" class="u226-gl hidden lg:block" />
       <div class="u226-beam-static hidden lg:block">
         <div class="u226-beam-h" style="top: 159px; left: 120px" />
         <div class="u226-beam-v" style="top: 280px; left: 439px" />
@@ -311,8 +314,10 @@ function onPointerLeave() {
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   background: #071f21;
   color: #f2fafa;
-  --mx: -240px;
-  --my: -240px;
+  --ux-accent: #80d4c8;
+}
+.u226 :deep(:focus-visible) {
+  outline-color: #80d4c8;
 }
 .u226-bg {
   position: absolute;
@@ -354,6 +359,8 @@ function onPointerLeave() {
   mask-image: radial-gradient(85% 75% at 45% 48%, #000, transparent);
 }
 .u226-gl {
+  --mx: -240px;
+  --my: -240px;
   background-image:
     linear-gradient(rgba(45, 212, 191, 0.55) 1px, transparent 1px),
     linear-gradient(90deg, rgba(45, 212, 191, 0.55) 1px, transparent 1px);

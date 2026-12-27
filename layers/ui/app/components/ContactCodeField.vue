@@ -17,16 +17,26 @@ const id = useId()
 const input = ref<HTMLInputElement | null>(null)
 const request = ref<HTMLButtonElement | null>(null)
 const focused = ref(false)
+const composing = ref(false)
 const selectionStart = ref(0)
 const selectionEnd = ref(0)
 
-/** 统一清理空白并限制在 6 位，保证视觉格与实际提交值完全一致 */
+/** 将全角数字归一化为半角数字，统一清理空白并限制在 6 位 */
 function sanitise(value: string) {
-  return value.replace(/\s+/g, '').slice(0, 6)
+  return value
+    .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
+    .replace(/\s+/g, '')
+    .slice(0, 6)
 }
 
 const cleanCode = computed(() => sanitise(code.value))
 const digits = computed(() => Array.from({ length: 6 }, (_, index) => cleanCode.value[index] ?? ''))
+
+watch(cleanCode, (next) => {
+  const len = next.length
+  if (selectionStart.value > len) selectionStart.value = len
+  if (selectionEnd.value > len) selectionEnd.value = len
+})
 
 /** 同步原生输入框的光标与选区位置到 6 格视觉状态 */
 function syncSelection() {
@@ -40,7 +50,9 @@ function syncSelection() {
 }
 
 /** 当前高亮激活的格子索引 */
-const activeIndex = computed(() => Math.min(5, selectionStart.value))
+const activeIndex = computed(() =>
+  Math.min(5, Math.min(cleanCode.value.length, selectionStart.value)),
+)
 
 /** 判断某个格子是否处于文本选中范围内 */
 function isSelected(index: number) {
@@ -54,20 +66,33 @@ function isSelected(index: number) {
 
 /** 拦截并清洗用户输入，阻止超长字符与中间空格进入模型 */
 function onInput(event: Event) {
+  if (composing.value) return
   const target = event.target as HTMLInputElement
+  const rawCaret = target.selectionStart ?? target.value.length
+  const beforeCaret = sanitise(target.value.slice(0, rawCaret)).length
   const cleaned = sanitise(target.value)
   if (target.value !== cleaned) {
     target.value = cleaned
+    target.setSelectionRange(beforeCaret, beforeCaret)
   }
   code.value = cleaned
   void nextTick(syncSelection)
+}
+
+/** 输入法合成结束时再执行清洗 */
+function onCompositionEnd(event: CompositionEvent) {
+  composing.value = false
+  onInput(event)
 }
 
 /** 处理整段粘贴，保留前导零并过滤空白与非数字分隔符 */
 function onPaste(event: ClipboardEvent) {
   event.preventDefault()
   const pasted = event.clipboardData?.getData('text') || ''
-  const numeric = pasted.replace(/\D/g, '').slice(0, 6)
+  const normalised = pasted.replace(/[０-９]/g, (char) =>
+    String.fromCharCode(char.charCodeAt(0) - 0xfee0),
+  )
+  const numeric = normalised.replace(/\D/g, '').slice(0, 6)
   if (!numeric) return
   code.value = numeric
   if (input.value) {
@@ -126,6 +151,8 @@ defineExpose({ focus, focusRequest })
           translate="no"
           :required="requested"
           maxlength="6"
+          @compositionstart="composing = true"
+          @compositionend="onCompositionEnd"
           @input="onInput"
           @focus="onFocus"
           @blur="focused = false"
@@ -178,25 +205,27 @@ defineExpose({ focus, focusRequest })
 .u406-b {
   position: relative;
   height: 52px;
+  border: 1px solid var(--ux-line-2);
   border-radius: 12px;
   background: var(--ux-surface);
-  box-shadow: inset 0 0 0 1px var(--ux-line-2);
   transition:
-    box-shadow 0.2s var(--ux-ease),
-    background-color 0.2s var(--ux-ease);
+    border-color 0.16s var(--ease-out),
+    box-shadow 0.16s var(--ease-out),
+    background-color 0.16s var(--ease-out);
 }
 .u406-b.is-fill {
   background: var(--ux-surface-2);
-  box-shadow: inset 0 0 0 1px var(--ux-ink-3);
+  border-color: var(--ux-ink-3);
 }
 .u406-b.is-sel {
   background: var(--ux-accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--ux-accent);
+  border-color: var(--ux-accent);
 }
 .u406-b.is-cur {
-  box-shadow:
-    inset 0 0 0 1.5px var(--ux-accent),
-    0 0 0 4px var(--ux-accent-soft);
+  border-color: var(--ux-accent);
+  box-shadow: 0 0 0 3px var(--ux-accent-soft);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 .u406-g {
   position: absolute;
@@ -209,12 +238,21 @@ defineExpose({ focus, focusRequest })
   color: var(--ux-ink);
 }
 .u406-g.is-pop {
-  animation: u406-pop 0.38s var(--ux-spring);
+  animation: u406-pop 0.16s var(--ease-out);
 }
 @keyframes u406-pop {
   from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.5);
+    opacity: 0.4;
+    transform: translateY(3px) scale(0.92);
+  }
+}
+@media (forced-colors: active) {
+  .u406-b {
+    border-color: CanvasText;
+  }
+  .u406-b.is-cur {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
   }
 }
 @media (prefers-reduced-motion: reduce) {

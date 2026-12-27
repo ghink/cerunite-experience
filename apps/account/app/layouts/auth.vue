@@ -51,6 +51,9 @@ const { t } = useLocale()
 .auth-utility-bar :deep(.btn-ghost) {
   color: inherit;
 }
+.auth-utility-bar :deep(.btn-ghost:focus-visible) {
+  outline-color: #80d4c8;
+}
 .auth-utility-bar :deep(.btn-ghost:hover) {
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
@@ -71,6 +74,9 @@ const { t } = useLocale()
     top: 20px;
     right: 32px;
     color: var(--color-base-content);
+  }
+  .auth-utility-bar :deep(.btn-ghost:focus-visible) {
+    outline-color: var(--color-primary);
   }
   .auth-utility-bar :deep(.btn-ghost:hover) {
     background: var(--color-base-200);

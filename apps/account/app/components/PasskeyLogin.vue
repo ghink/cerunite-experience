@@ -162,24 +162,20 @@ async function authenticate() {
   position: relative;
   display: grid;
   place-items: center;
-  overflow: clip;
   width: 100%;
-  height: 50px;
-  padding: 0 16px;
-  border: 0;
+  min-height: 50px;
+  padding: 10px 16px;
+  border: 1px solid var(--ux-line-2);
   border-radius: 14px;
   background: var(--ux-surface-2);
   color: var(--ux-ink);
-  box-shadow: inset 0 0 0 1px var(--ux-line-2);
   font-size: 14.5px;
   font-weight: 600;
   transition:
-    width 0.55s var(--ux-spring),
-    height 0.55s var(--ux-spring),
-    border-radius 0.45s var(--ux-ease),
-    background-color 0.25s,
-    box-shadow 0.25s,
-    transform 0.2s var(--ux-ease);
+    border-color 0.2s var(--ease-out),
+    background-color 0.2s var(--ease-out),
+    box-shadow 0.2s var(--ease-out),
+    transform 0.16s var(--ease-out);
 }
 .u407:not(.is-scan) .u407-b:hover:not(:disabled) {
   background: var(--ux-surface-3);
@@ -194,20 +190,14 @@ async function authenticate() {
   gap: 10px;
 }
 .u407-t {
-  white-space: nowrap;
-  transition:
-    opacity 0.2s,
-    transform 0.35s var(--ux-spring),
-    width 0.35s var(--ux-ease);
+  text-align: center;
 }
 .u407-fp {
   width: 24px;
   height: 24px;
   flex-shrink: 0;
   overflow: visible;
-  transition:
-    width 0.5s var(--ux-spring),
-    height 0.5s var(--ux-spring);
+  transition: transform 0.28s var(--ease-out);
 }
 .u407-fp path {
   fill: none;
@@ -232,17 +222,14 @@ async function authenticate() {
   stop-color: var(--ux-accent);
 }
 .u407.is-scan .u407-b {
-  border-radius: 14px;
+  border-color: var(--ux-accent);
   background: var(--ux-surface);
   color: var(--ux-accent);
-  box-shadow:
-    inset 0 0 0 1.5px var(--ux-accent),
-    0 0 0 4px var(--ux-accent-soft);
+  box-shadow: 0 0 0 4px var(--ux-accent-soft);
   cursor: default;
 }
 .u407.is-scan .u407-fp {
-  width: 26px;
-  height: 26px;
+  transform: scale(1.08);
 }
 .u407.is-scan .u407-fp path {
   stroke-width: 2.8;
@@ -279,11 +266,23 @@ async function authenticate() {
     transform: translateY(56px);
   }
 }
+@media (forced-colors: active) {
+  .u407-b {
+    border-color: ButtonText;
+  }
+  .u407.is-scan .u407-b {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .u407-b,
-  .u407-t,
   .u407-fp {
     transition: none;
+  }
+  .u407:not(.is-scan) .u407-b:active:not(:disabled),
+  .u407.is-scan .u407-fp {
+    transform: none;
   }
   .u407.is-scan .u407-fp path,
   .u407.is-scan .u407-fp .cr,
