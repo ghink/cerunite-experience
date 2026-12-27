@@ -62,7 +62,8 @@ function select(value: Locale) {
           :aria-current="locale === item.value ? 'true' : undefined"
           @click="select(item.value)"
         >
-          {{ item.label }}<span v-if="locale === item.value" aria-hidden="true">✓</span>
+          <span>{{ item.label }}</span
+          ><AppIcon v-if="locale === item.value" name="check" :size="16" />
         </button>
       </div>
     </Transition>

@@ -16,11 +16,13 @@ const needsNewCode = ref(false)
 const secretCopyStatus = ref('')
 const secretCopyFailed = ref(false)
 let secretCopyTimer: ReturnType<typeof setTimeout> | undefined
+let activeEnrolment = true
 let owner = ''
 const beginControl = ref<HTMLButtonElement | null>(null)
 const unavailable = computed(() => props.recovery.unavailable.value)
 
 onScopeDispose(() => {
+  activeEnrolment = false
   if (secretCopyTimer) clearTimeout(secretCopyTimer)
 })
 
@@ -30,9 +32,11 @@ async function copySecret() {
   if (secretCopyTimer) clearTimeout(secretCopyTimer)
   try {
     await navigator.clipboard.writeText(enrolment.value.secret)
+    if (!activeEnrolment) return
     secretCopyFailed.value = false
     secretCopyStatus.value = t('ui.copied')
   } catch {
+    if (!activeEnrolment) return
     secretCopyFailed.value = true
     secretCopyStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
@@ -59,6 +63,7 @@ async function issue() {
   qr.value = image
   enrolment.value = issued
   needsNewCode.value = false
+  if (secretCopyTimer) clearTimeout(secretCopyTimer)
   secretCopyStatus.value = ''
   secretCopyFailed.value = false
 }
@@ -174,9 +179,8 @@ async function confirm() {
             </button>
           </div>
           <p
-            v-if="secretCopyStatus"
             role="status"
-            class="mt-1.5 text-xs"
+            class="mt-1.5 min-h-4 text-xs"
             :class="secretCopyFailed ? 'text-error' : 'text-primary'"
           >
             {{ secretCopyStatus }}
@@ -185,7 +189,7 @@ async function confirm() {
       </div>
       <button
         type="button"
-        class="btn btn-link btn-xs mb-3 px-0"
+        class="btn btn-link mb-3 min-h-10 px-0 sm:btn-xs sm:min-h-0"
         :disabled="busy || unavailable"
         @click="begin"
       >

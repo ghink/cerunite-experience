@@ -219,7 +219,8 @@ async function completeReset() {
           :complete="completeReset"
         />
         <EmailLinkRequest
-          v-if="showEmailLink"
+          v-if="mode !== 'register' && emailLinkAvailable"
+          v-show="showEmailLink"
           :identifier="identifier"
           :purpose="mode === 'reset' ? 'reset' : 'login'"
           :captcha="captchaToken"

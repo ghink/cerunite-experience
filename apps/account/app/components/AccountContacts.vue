@@ -151,7 +151,9 @@ async function saveContact() {
         class="space-y-4 border-t border-base-300 bg-base-200/40 p-6"
         @submit.prevent="saveContact"
       >
-        <h4 class="text-sm font-semibold">{{ actionLabel(channel) }}</h4>
+        <component :is="heading === 'h2' ? 'h3' : 'h4'" class="text-sm font-semibold">
+          {{ actionLabel(channel) }}
+        </component>
         <label v-if="channel === 'email'" class="field sm:max-w-md"
           >{{ t('ui.email_address') }}
           <input

@@ -23,9 +23,11 @@ async function copyUID() {
   if (uidStatusTimer) clearTimeout(uidStatusTimer)
   try {
     await navigator.clipboard.writeText(uid)
+    if (!activePage) return
     uidFailed.value = false
     uidStatus.value = t('ui.copied')
   } catch {
+    if (!activePage) return
     uidFailed.value = true
     uidStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
@@ -121,13 +123,12 @@ onScopeDispose(() => {
               <button
                 v-if="user?.uid"
                 type="button"
-                class="btn btn-outline min-h-9 px-2.5 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
+                class="btn btn-outline min-h-10 px-3 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
                 @click="copyUID"
               >
                 {{ t('ui.copy') }}
               </button>
               <span
-                v-if="uidStatus"
                 role="status"
                 class="text-xs"
                 :class="uidFailed ? 'text-error' : 'text-primary'"
@@ -161,7 +162,10 @@ onScopeDispose(() => {
           }}
         </p>
       </div>
-      <NuxtLink to="/tokens" class="btn btn-outline btn-xs shrink-0 bg-base-100">
+      <NuxtLink
+        to="/tokens"
+        class="btn btn-outline min-h-10 shrink-0 bg-base-100 sm:btn-xs sm:min-h-0"
+      >
         {{ t('ui.personal_access_tokens') }}
       </NuxtLink>
     </div>
@@ -202,7 +206,7 @@ onScopeDispose(() => {
           </div>
           <div class="row-item">
             <dt class="muted">{{ t('ui.email_address') }}</dt>
-            <dd class="truncate font-medium" translate="no">
+            <dd class="min-w-0 max-w-full truncate font-medium" translate="no">
               {{ user?.email || t('ui.not_linked_yet') }}
             </dd>
           </div>

@@ -350,4 +350,10 @@ function signOut() {
     padding: 0 40px;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .nav-item {
+    transition: none;
+  }
+}
 </style>

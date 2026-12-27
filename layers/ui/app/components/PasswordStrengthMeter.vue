@@ -36,7 +36,7 @@ const label = computed(() => {
         :style="segment <= score ? { background: activeColor } : undefined"
       />
     </div>
-    <p v-if="label" role="status" class="mt-1 text-xs font-medium text-muted">{{ label }}</p>
+    <p role="status" class="mt-1 min-h-4 text-xs font-medium text-muted">{{ label }}</p>
   </div>
 </template>
 <style scoped>

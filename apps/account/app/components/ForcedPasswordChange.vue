@@ -10,6 +10,7 @@ const { t } = useLocale()
 const sdk = useCeruniteAPI('account')
 const { busy, working, error, run } = useAuthenticationStep()
 const showPassword = ref(false)
+const passwordId = useId()
 const password = ref('')
 const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
 const confirmation = ref('')
@@ -50,10 +51,11 @@ async function submit() {
     <p class="rounded-xl border border-warning/35 bg-warning-soft p-4 text-sm text-warning">
       {{ t('ui.your_password_needs_updating_set_a_new_password_to_continue') }}
     </p>
-    <label class="field"
-      >{{ t('ui.new_password') }}
+    <div class="field">
+      <label :for="passwordId">{{ t('ui.new_password') }}</label>
       <div class="relative">
         <input
+          :id="passwordId"
           v-model="password"
           v-password-validity="lengthError"
           name="new_password"
@@ -73,8 +75,9 @@ async function submit() {
         </button>
       </div>
       <PasswordStrengthMeter :password="password" :min-length="minLength" />
-      <small v-if="lengthError">{{ lengthError }}</small></label
-    ><label class="field"
+      <small v-if="lengthError">{{ lengthError }}</small>
+    </div>
+    <label class="field"
       >{{ t('ui.confirm_new_password')
       }}<input
         v-model="confirmation"
@@ -89,7 +92,7 @@ async function submit() {
       :disabled="busy"
     /><button
       type="button"
-      class="block w-full text-center text-xs font-medium text-primary hover:underline"
+      class="flex min-h-11 w-full items-center justify-center text-center text-xs font-medium text-primary hover:underline sm:min-h-0 sm:py-1"
       :disabled="busy"
       @click="restart"
     >

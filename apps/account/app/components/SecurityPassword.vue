@@ -137,7 +137,8 @@ async function changePassword() {
         </span>
       </summary>
       <form
-        class="field-grid grid gap-5 border-t border-base-300 bg-base-200/35 p-6 sm:grid-cols-3"
+        class="field-grid grid gap-5 border-t border-base-300 bg-base-200/35 p-6"
+        :class="hasPassword ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
         @submit.prevent="changePassword"
       >
         <label v-if="hasPassword" class="field"

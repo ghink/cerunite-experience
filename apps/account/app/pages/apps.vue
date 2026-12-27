@@ -122,11 +122,13 @@ function revoke(id: string) {
               </span>
               <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h3 class="text-sm font-semibold">{{ platforms[item.platform] }}</h3>
+                  <h3 class="text-sm font-semibold">
+                    {{ platforms[item.platform] || item.platform }}
+                  </h3>
                   <span class="pill">{{ t('ui.linked_badge') }}</span>
                 </div>
-                <p class="mono muted break-all text-xs" translate="no">
-                  {{ t('ui.appid_0', { 0: item.app_id }) }} ·
+                <p class="mono muted break-all text-xs">
+                  <span translate="no">{{ t('ui.appid_0', { 0: item.app_id }) }}</span> ·
                   {{ t('ui.linked_on_0', { 0: displayDate(item.created_at) }) }}
                 </p>
               </div>

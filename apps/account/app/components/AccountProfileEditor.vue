@@ -17,8 +17,10 @@ const refreshNeeded = ref(false)
 const uidCopied = ref('')
 const uidCopyFailed = ref(false)
 let uidCopyTimer: ReturnType<typeof setTimeout> | undefined
+let activeEditor = true
 
 onScopeDispose(() => {
+  activeEditor = false
   if (uidCopyTimer) clearTimeout(uidCopyTimer)
 })
 
@@ -29,9 +31,11 @@ async function copyUID() {
   if (uidCopyTimer) clearTimeout(uidCopyTimer)
   try {
     await navigator.clipboard.writeText(uid)
+    if (!activeEditor) return
     uidCopyFailed.value = false
     uidCopied.value = t('ui.copied')
   } catch {
+    if (!activeEditor) return
     uidCopyFailed.value = true
     uidCopied.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
@@ -279,17 +283,14 @@ async function rebase() {
           <button
             v-if="user?.uid"
             type="button"
-            class="btn btn-outline min-h-9 px-2.5 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
+            class="btn btn-outline min-h-10 px-3 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
             @click="copyUID"
           >
             {{ t('ui.copy') }}
           </button>
-          <span
-            v-if="uidCopied"
-            role="status"
-            :class="uidCopyFailed ? 'text-error' : 'text-primary'"
-            >{{ uidCopied }}</span
-          >
+          <span role="status" :class="uidCopyFailed ? 'text-error' : 'text-primary'">{{
+            uidCopied
+          }}</span>
           <span v-if="user?.created_at" aria-hidden="true">·</span>
           <span v-if="user?.created_at">{{
             t('ui.joined') + ' ' + displayDate(user.created_at)
@@ -308,6 +309,8 @@ async function rebase() {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             class="sr-only"
+            tabindex="-1"
+            aria-hidden="true"
             :aria-label="t('ui.choose_an_avatar')"
             :disabled="busy || !publicConfig?.avatar_upload_enabled"
             @change="uploadAvatar"

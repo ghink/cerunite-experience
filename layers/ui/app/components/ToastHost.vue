@@ -5,6 +5,7 @@ const { items, dismiss, pause, resume } = useToasts()
 const target = shallowRef<HTMLElement | string>('body')
 const pauseReasons = reactive<Record<number, { pointer: boolean; focus: boolean }>>({})
 const dragOffsets = reactive<Record<number, number>>({})
+const draggingIds = reactive(new Set<number>())
 const dragStart = new Map<number, { pointerId: number; x: number; t: number }>()
 let observer: MutationObserver | undefined
 
@@ -18,6 +19,9 @@ function cleanupStale(activeIds: Set<number>) {
     const id = Number(key)
     if (!activeIds.has(id)) Reflect.deleteProperty(dragOffsets, id)
   }
+  for (const id of draggingIds) {
+    if (!activeIds.has(id)) draggingIds.delete(id)
+  }
   for (const id of dragStart.keys()) {
     if (!activeIds.has(id)) dragStart.delete(id)
   }
@@ -30,10 +34,12 @@ watch(
   },
 )
 
-/** 在窗口失焦或手势中断时复位所有进行中的拖拽 */
+/** 在窗口失焦或手势中断时复位所有进行中的拖拽并恢复倒计时 */
 function clearAllDrags() {
   for (const id of dragStart.keys()) {
     dragOffsets[id] = 0
+    draggingIds.delete(id)
+    release(id, 'pointer')
   }
   dragStart.clear()
 }
@@ -95,7 +101,9 @@ function onPointerDown(event: PointerEvent, id: number) {
   if (event.button !== 0 || dragStart.has(id)) return
   if ((event.target as HTMLElement | null)?.closest('button')) return
   dragStart.set(id, { pointerId: event.pointerId, x: event.clientX, t: event.timeStamp })
+  draggingIds.add(id)
   dragOffsets[id] = 0
+  hold(id, 'pointer')
   try {
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   } catch {
@@ -115,7 +123,9 @@ function cancelDrag(event: PointerEvent, id: number) {
   const start = dragStart.get(id)
   if (start?.pointerId !== event.pointerId) return
   dragStart.delete(id)
+  draggingIds.delete(id)
   dragOffsets[id] = 0
+  release(id, 'pointer')
 }
 
 /** 释放滑动，需达到位移阈值或带有足够位移的快速轻扫才关闭通知 */
@@ -123,15 +133,17 @@ function onPointerUp(event: PointerEvent, id: number) {
   const start = dragStart.get(id)
   if (start?.pointerId !== event.pointerId) return
   dragStart.delete(id)
+  draggingIds.delete(id)
   const dx = event.clientX - start.x
   const dt = Math.max(1, event.timeStamp - start.t)
   const velocity = Math.abs(dx) / dt
   if (Math.abs(dx) >= 84 || (Math.abs(dx) >= 24 && velocity > 0.55)) {
-    dragOffsets[id] = 0
+    dragOffsets[id] = dx > 0 ? Math.max(dx, 140) : Math.min(dx, -140)
     dismiss(id)
     return
   }
   dragOffsets[id] = 0
+  release(id, 'pointer')
 }
 </script>
 <template>
@@ -142,7 +154,10 @@ function onPointerUp(event: PointerEvent, id: number) {
           v-for="item in items"
           :key="item.id"
           class="feedback-toast u435-toast"
-          :class="[`feedback-toast-${item.kind}`, { 'is-paused': isPaused(item.id) }]"
+          :class="[
+            `feedback-toast-${item.kind}`,
+            { 'is-paused': isPaused(item.id), 'is-dragging': draggingIds.has(item.id) },
+          ]"
           :style="
             dragOffsets[item.id]
               ? {
@@ -174,7 +189,7 @@ function onPointerUp(event: PointerEvent, id: number) {
           </p>
           <button
             type="button"
-            class="feedback-toast-close min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
+            class="feedback-toast-close min-h-11 min-w-11 sm:min-h-8 sm:min-w-8"
             :aria-label="t('ui.dismiss_notification')"
             @click="dismiss(item.id)"
           >
@@ -191,6 +206,9 @@ function onPointerUp(event: PointerEvent, id: number) {
 <style scoped>
 .u435-toast {
   touch-action: pan-y;
+}
+.u435-toast.is-dragging {
+  user-select: none;
 }
 .u435-badge {
   display: grid;

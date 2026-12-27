@@ -167,6 +167,9 @@ describe('upgraded user portal UI/UX', () => {
     await secretView.get('button.btn-ghost').trigger('click')
     expect(secretView.emitted('acknowledged')).toBeUndefined()
     expect(secretView.find('[data-confirm-close]').exists()).toBe(true)
+    // 再次双击「已保存，关闭」不得跳过二次确认
+    await secretView.get('button.btn-ghost').trigger('click')
+    expect(secretView.emitted('acknowledged')).toBeUndefined()
     await secretView.get('[data-confirm-close]').trigger('click')
     expect(secretView.emitted('acknowledged')).toHaveLength(1)
     secretView.unmount()
@@ -176,5 +179,33 @@ describe('upgraded user portal UI/UX', () => {
     })
     expect(meterView.find('[role="status"]').text()).not.toBe('')
     meterView.unmount()
+  })
+
+  it('normalises fullwidth digits in ContactCodeField and does not leak shaking state across LoginForm tabs', async () => {
+    const codeView = await mountSuspended(ContactCodeField, {
+      props: { modelValue: '', requested: true, cooldown: 0, notice: '' },
+    })
+    await codeView.get('input').setValue('１２３ ４５６')
+    expect(codeView.emitted('update:modelValue')?.at(-1)).toEqual(['123456'])
+    codeView.unmount()
+
+    const loginView = await mountSuspended(LoginForm, {
+      route: '/login',
+      props: {
+        identifier: 'person@example.test',
+        preference: 'code',
+        delivery: { email: { login: true }, sms: {} },
+        /** 跳过人工验证 */
+        captcha: () => Promise.resolve(undefined),
+        /** 忽略完成回调 */
+        complete: () => Promise.resolve(),
+      },
+    })
+    await loginView.get('form').trigger('submit')
+    await flushPromises()
+    await loginView.findAll('[role="tab"]')[0]?.trigger('click')
+    await flushPromises()
+    expect(loginView.get('.u403-pw-wrap').classes()).not.toContain('is-shake')
+    loginView.unmount()
   })
 })

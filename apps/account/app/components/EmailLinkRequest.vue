@@ -17,9 +17,14 @@ const resend = useResendCooldown()
 const wait = resend.remaining
 const sent = ref(false)
 const ringTotal = ref(60)
-watch(wait, (remaining) => {
-  if (remaining <= 0) ringTotal.value = 60
-  else if (remaining > ringTotal.value) ringTotal.value = remaining
+watch(wait, (remaining, previous) => {
+  if (remaining <= 0) {
+    ringTotal.value = 60
+    return
+  }
+  if (previous <= 0 || remaining > ringTotal.value) {
+    ringTotal.value = remaining
+  }
 })
 const ringProgress = computed(() =>
   wait.value > 0 ? Math.max(0, Math.min(1, 1 - wait.value / Math.max(1, ringTotal.value))) : 1,
@@ -109,7 +114,7 @@ async function send() {
     <button
       type="button"
       class="btn btn-ghost min-h-11 w-full gap-2 text-sm tabular-nums"
-      :class="wait > 0 ? 'cursor-not-allowed opacity-60' : ''"
+      :class="wait > 0 ? 'cursor-not-allowed opacity-60 active:scale-100' : ''"
       :disabled="busy"
       :aria-disabled="wait > 0 ? true : undefined"
       @click="send"

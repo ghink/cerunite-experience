@@ -13,6 +13,7 @@ const sdk = useCeruniteAPI('account')
 const { request, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
 const showPassword = ref(false)
+const passwordId = useId()
 watch(
   binding,
   () => {
@@ -112,10 +113,11 @@ defineExpose({ focusIdentifier })
       :disabled="busy || !canSendCode"
       @send="contact.send"
     />
-    <label class="field"
-      >{{ t('ui.set_password') }}
+    <div class="field">
+      <label :for="passwordId">{{ t('ui.set_password') }}</label>
       <div class="relative">
         <input
+          :id="passwordId"
           v-model="password"
           v-password-validity="lengthError"
           name="new_password"
@@ -138,8 +140,8 @@ defineExpose({ focusIdentifier })
       <PasswordStrengthMeter :password="password" :min-length="minLength" />
       <small>{{
         lengthError || t('ui.use_a_password_of_at_least_0_characters_and_do', { 0: minLength })
-      }}</small></label
-    >
+      }}</small>
+    </div>
     <label class="field"
       >{{ t('ui.two_step_verification_code_required_when_enabled')
       }}<input

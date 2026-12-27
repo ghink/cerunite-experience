@@ -24,6 +24,7 @@ watch(
 )
 const nameInput = ref<HTMLInputElement | null>(null)
 const identifierInput = ref<{ focus: () => void } | null>(null)
+const passwordId = useId()
 const password = useEnteredSecret(() => binding.value)
 const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
 const { page: alternative, note: noteAlternative, clear: clearAlternative } = useEntryAlternative()
@@ -87,28 +88,32 @@ async function submit() {
     {{ t('ui.verification_codes_unavailable') }}
   </p>
   <form v-else class="ux u063-reg space-y-5" @submit.prevent="submit">
-    <div class="u063-bar" aria-hidden="true">
-      <i :class="{ on: progressStep >= 1 }" />
-      <i :class="{ on: progressStep >= 2 }" />
-      <i :class="{ on: progressStep >= 3 }" />
-    </div>
-    <div
-      class="u063-chips"
-      :class="!(identifier.trim() || displayName.trim()) && 'u063-chips-empty'"
-    >
-      <button
-        v-if="identifier.trim()"
-        type="button"
-        class="u063-chip"
-        @click="identifierInput?.focus()"
-      >
-        <i aria-hidden="true"><AppIcon name="check" :size="10" /></i>
-        <span class="mono" translate="no">{{ identifier }}</span>
-      </button>
-      <button v-if="displayName.trim()" type="button" class="u063-chip" @click="nameInput?.focus()">
-        <i aria-hidden="true"><AppIcon name="check" :size="10" /></i>
-        <span>{{ displayName }}</span>
-      </button>
+    <div class="space-y-2.5">
+      <div class="u063-bar" aria-hidden="true">
+        <i :class="{ on: progressStep >= 1 }" />
+        <i :class="{ on: progressStep >= 2 }" />
+        <i :class="{ on: progressStep >= 3 }" />
+      </div>
+      <div v-if="identifier.trim() || displayName.trim()" class="u063-chips">
+        <button
+          v-if="identifier.trim()"
+          type="button"
+          class="u063-chip"
+          @click="identifierInput?.focus()"
+        >
+          <i aria-hidden="true"><AppIcon name="check" :size="10" /></i>
+          <span class="mono" translate="no">{{ identifier }}</span>
+        </button>
+        <button
+          v-if="displayName.trim()"
+          type="button"
+          class="u063-chip"
+          @click="nameInput?.focus()"
+        >
+          <i aria-hidden="true"><AppIcon name="check" :size="10" /></i>
+          <span>{{ displayName }}</span>
+        </button>
+      </div>
     </div>
     <fieldset class="min-w-0" :disabled="working && !sending">
       <IdentifierInput
@@ -140,10 +145,11 @@ async function submit() {
         :placeholder="t('ui.what_should_we_call_you')"
         required
     /></label>
-    <label class="field"
-      >{{ t('ui.set_password') }}
+    <div class="field">
+      <label :for="passwordId">{{ t('ui.set_password') }}</label>
       <div class="relative">
         <input
+          :id="passwordId"
           v-model="password"
           v-password-validity="lengthError"
           name="new_password"
@@ -166,8 +172,8 @@ async function submit() {
       <PasswordStrengthMeter :password="password" :min-length="minLength" />
       <small>{{
         lengthError || t('ui.use_a_password_of_at_least_0_characters_and_do', { 0: minLength })
-      }}</small></label
-    >
+      }}</small>
+    </div>
     <FormFeedback :error="error" />
     <EntryAlternative :page="alternative" />
     <StepSubmit
@@ -206,10 +212,6 @@ async function submit() {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  min-height: 30px;
-}
-.u063-chips-empty {
-  visibility: hidden;
 }
 .u063-chip {
   height: 30px;
