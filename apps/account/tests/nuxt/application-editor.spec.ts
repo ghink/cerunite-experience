@@ -185,6 +185,9 @@ describe('registering an application', () => {
 
     await view.get('.one-time-secret button.btn-ghost').trigger('click')
     await flushPromises()
+    expect(view.find('.one-time-secret').exists()).toBe(true)
+    await view.get('.one-time-secret [data-confirm-close]').trigger('click')
+    await flushPromises()
     expect(view.find('.one-time-secret').exists()).toBe(false)
     expect(destinations).toEqual(['/admin/clients/cu_bsp8mch3p9va'])
   })

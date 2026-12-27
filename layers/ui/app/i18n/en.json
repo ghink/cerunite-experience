@@ -1341,7 +1341,7 @@
   "ui.developer_section": "Developer",
   "ui.two_step_verification_enabled_badge": "Two-step on",
   "ui.two_step_verification_off_badge": "Two-step off",
-  "ui.overview_token_expiring_notice": "Token \"{0}\" expires on {1}. Create a replacement token and switch over before revoking it.",
+  "ui.overview_token_expiring_notice": "Token “{0}” expires on {1}. Create a replacement token and switch over before revoking it.",
   "ui.security_overview_title": "Security status",
   "ui.passkey_count_label": "{0} registered",
   "ui.not_set_yet": "Not set",
@@ -1355,11 +1355,14 @@
   "ui.active_tokens_quota": "{0} / 20 active",
   "ui.filter_tokens": "Filter tokens by status",
   "ui.filter_all": "All",
-  "ui.search_tokens_placeholder": "Search by name",
+  "ui.search_tokens_placeholder": "Search by name…",
   "ui.no_matching_tokens": "No matching personal access tokens.",
   "ui.security_group_sign_in": "Sign-in methods",
   "ui.security_group_two_step_recovery": "Two-step verification & recovery",
   "ui.security_group_danger": "Danger zone",
   "ui.password_is_set": "Set",
-  "ui.password_not_set": "Not set"
+  "ui.password_not_set": "Not set",
+  "ui.one_time_secret_unsaved_warning": "You haven’t copied or downloaded this secret yet. Once closed, it cannot be viewed again.",
+  "ui.discard_and_close": "Close anyway",
+  "ui.total_tokens_count": "{0} total"
 }

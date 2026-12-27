@@ -131,7 +131,10 @@ test('a download carries the secret under the given name and a replacement secre
     assert.equal(display.state.reveal.value, false)
     assert.equal(display.state.outcome.value, '')
 
-    display.state.emit('acknowledged')
+    display.state.requestClose()
+    assert.equal(display.state.confirmingClose.value, true)
+    assert.equal(display.acknowledged.length, 0)
+    display.state.confirmClose()
     assert.equal(display.acknowledged.length, 1)
   } finally {
     display.close()

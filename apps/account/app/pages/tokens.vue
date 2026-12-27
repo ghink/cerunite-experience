@@ -18,6 +18,8 @@ const name = ref(''),
 const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
 const query = ref('')
 const createModal = ref<{ open: boolean; showModal: () => void; close: () => void } | null>(null)
+const createOpen = ref(false)
+const multiPage = computed(() => inventory.hasPrevious.value || inventory.hasNext.value)
 const activeCount = computed(() => items.value.filter((item) => item.usable).length)
 const filteredItems = computed(() => {
   const keyword = query.value.trim().toLowerCase()
@@ -40,14 +42,23 @@ onMounted(load)
 
 /** 打开新建令牌弹窗 */
 function openCreate() {
-  if (uncollected.value) return
+  if (busy.value || uncollected.value) return
+  error.value = ''
+  days.value = 30
+  createOpen.value = true
   createModal.value?.showModal()
 }
 
 /** 关闭新建令牌弹窗 */
 function closeCreate() {
   if (busy.value) return
+  createOpen.value = false
   createModal.value?.close()
+}
+
+/** 同步弹窗关闭后的本地状态 */
+function onCreateClosed() {
+  createOpen.value = false
 }
 
 /** 创建个人访问令牌以进行显式收集 */
@@ -63,6 +74,8 @@ async function create() {
     )
     if (!result) return
     name.value = ''
+    days.value = 30
+    createOpen.value = false
     createModal.value?.close()
     await inventory.restart()
   })
@@ -111,7 +124,13 @@ async function revoke(item: PersonalToken) {
         <p class="eyebrow mb-2.5">PERSONAL ACCESS TOKENS</p>
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="page-title">{{ t('ui.personal_access_tokens') }}</h1>
-          <span class="pill-muted mono">{{ t('ui.active_tokens_quota', { 0: activeCount }) }}</span>
+          <span v-if="inventory.loaded.value" class="pill-muted mono">
+            {{
+              multiPage
+                ? t('ui.total_tokens_count', { 0: inventory.total.value })
+                : t('ui.active_tokens_quota', { 0: activeCount })
+            }}
+          </span>
         </div>
         <p class="page-subtitle">
           {{ t('ui.let_trusted_programs_view_your_profile_and_manage_devices_and') }}
@@ -119,7 +138,8 @@ async function revoke(item: PersonalToken) {
       </div>
       <button
         type="button"
-        class="btn btn-primary btn-sm"
+        data-open-create-token
+        class="btn btn-primary min-h-11 sm:btn-sm sm:min-h-0"
         :disabled="busy || uncollected"
         @click="openCreate"
       >
@@ -128,7 +148,7 @@ async function revoke(item: PersonalToken) {
       </button>
     </header>
 
-    <FormFeedback :error="error" :success="success" class="mb-5" />
+    <FormFeedback :error="createOpen ? '' : error" :success="success" class="mb-5" />
     <OneTimeSecret
       :value="issued"
       :title="t('ui.save_your_new_token')"
@@ -151,7 +171,7 @@ async function revoke(item: PersonalToken) {
             ] as const"
             :key="tab.id"
             type="button"
-            class="btn btn-xs rounded-full px-3"
+            class="btn min-h-10 rounded-full px-3.5 sm:btn-xs sm:min-h-0 sm:px-3"
             :class="statusFilter === tab.id ? 'btn-primary' : 'btn-ghost'"
             :aria-pressed="statusFilter === tab.id"
             @click="statusFilter = tab.id"
@@ -161,8 +181,9 @@ async function revoke(item: PersonalToken) {
         </div>
         <input
           v-model="query"
+          name="token_search"
           type="search"
-          class="input input-sm min-h-9 w-full sm:w-56"
+          class="input input-sm min-h-10 w-full sm:min-h-9 sm:w-56"
           :placeholder="t('ui.search_tokens_placeholder')"
           :aria-label="t('ui.search_tokens_placeholder')"
         />
@@ -209,7 +230,7 @@ async function revoke(item: PersonalToken) {
             <button
               type="button"
               v-if="item.usable"
-              class="btn btn-outline btn-sm"
+              class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
               :disabled="busy || uncollected"
               @click="rotate(item)"
             >
@@ -218,7 +239,7 @@ async function revoke(item: PersonalToken) {
             <button
               type="button"
               v-if="!item.revoked_at"
-              class="btn btn-ghost btn-sm text-error"
+              class="btn btn-ghost min-h-10 text-error sm:btn-sm sm:min-h-0"
               :disabled="busy || uncollected"
               @click="revoke(item)"
             >
@@ -228,7 +249,7 @@ async function revoke(item: PersonalToken) {
         </article>
       </ReadState>
       <PageControls
-        v-if="inventory.hasPrevious.value || inventory.hasNext.value"
+        v-if="multiPage"
         :page="inventory.page.value"
         :total="inventory.total.value"
         :previous="inventory.hasPrevious.value"
@@ -243,6 +264,7 @@ async function revoke(item: PersonalToken) {
       labelled-by="create-token-title"
       :blocked="busy"
       :dismiss="closeCreate"
+      @close="onCreateClosed"
     >
       <form class="modal-box space-y-4" @submit.prevent="create">
         <div class="flex items-start justify-between gap-3">
@@ -254,7 +276,7 @@ async function revoke(item: PersonalToken) {
           </div>
           <button
             type="button"
-            class="btn btn-ghost btn-square btn-sm"
+            class="btn btn-ghost btn-square sm:btn-sm"
             :aria-label="t('ui.close')"
             :disabled="busy"
             @click="closeCreate"
@@ -262,20 +284,24 @@ async function revoke(item: PersonalToken) {
             <AppIcon name="close" :size="17" />
           </button>
         </div>
+        <FormFeedback :error="error" />
         <label class="field"
           >{{ t('ui.token_name')
           }}<input
             v-model.trim="name"
+            name="token_name"
             class="input"
             required
             v-bind="codePointLimit(80)"
             autocomplete="off"
+            spellcheck="false"
             :disabled="busy || uncollected"
         /></label>
         <label class="field"
           >{{ t('ui.valid_for_days_1_90')
           }}<input
             v-model.number="days"
+            name="token_days"
             class="input tabular-nums"
             type="number"
             min="1"

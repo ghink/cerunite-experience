@@ -69,6 +69,8 @@ describe('the detail page of an account', () => {
     expect(issue().attributes('disabled')).toBeDefined()
 
     await view.get('.one-time-secret button.btn-ghost').trigger('click')
+    expect(shown().exists()).toBe(true)
+    await view.get('.one-time-secret [data-confirm-close]').trigger('click')
     expect(shown().exists()).toBe(false)
     expect(issue().attributes('disabled')).toBeUndefined()
     expect(backend.sent(`POST /admin/users/${uid}/password`)).toHaveLength(1)

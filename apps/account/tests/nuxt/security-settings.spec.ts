@@ -71,6 +71,8 @@ describe('the security page', () => {
     ])
 
     await renewal.get('.one-time-secret button.btn-ghost').trigger('click')
+    expect(shown().exists()).toBe(true)
+    await renewal.get('.one-time-secret [data-confirm-close]').trigger('click')
     expect(shown().exists()).toBe(false)
     expect(renewal.get('form button').attributes('disabled')).toBeUndefined()
   })

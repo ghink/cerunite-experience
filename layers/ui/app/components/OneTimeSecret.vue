@@ -18,6 +18,8 @@ const reveal = ref(props.lines)
 const outcome = ref('')
 const failed = ref(false)
 const copiedGlow = ref(false)
+const saved = ref(false)
+const confirmingClose = ref(false)
 const panel = ref<HTMLElement>()
 let copyAttempt = 0
 let glowTimer: ReturnType<typeof setTimeout> | undefined
@@ -27,6 +29,8 @@ function conceal() {
   copyAttempt++
   if (glowTimer) clearTimeout(glowTimer)
   copiedGlow.value = false
+  saved.value = false
+  confirmingClose.value = false
   reveal.value = props.lines
   outcome.value = ''
   failed.value = false
@@ -63,6 +67,8 @@ async function copy() {
     ? t('ui.copied_store_it_somewhere_safe_now')
     : t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   if (copied) {
+    saved.value = true
+    confirmingClose.value = false
     if (glowTimer) clearTimeout(glowTimer)
     copiedGlow.value = true
     glowTimer = setTimeout(() => {
@@ -81,8 +87,26 @@ function download() {
     const content = new Blob([props.value], { type: 'text/plain;charset=utf-8' })
     saveFile(content, props.filename || 'secret.txt')
   }
+  saved.value = true
+  confirmingClose.value = false
   failed.value = false
   outcome.value = t('ui.downloaded_move_the_file_somewhere_safe')
+}
+
+/** 在用户尚未复制或下载前要求二次确认，避免误关丢失明文 */
+function requestClose() {
+  if (saved.value || confirmingClose.value) {
+    confirmingClose.value = false
+    emit('acknowledged')
+    return
+  }
+  confirmingClose.value = true
+}
+
+/** 确认放弃未复制的明文并关闭面板 */
+function confirmClose() {
+  confirmingClose.value = false
+  emit('acknowledged')
 }
 </script>
 <template>
@@ -127,13 +151,17 @@ function download() {
     <div class="flex flex-wrap items-center gap-2.5">
       <button
         type="button"
-        class="btn btn-outline btn-sm bg-base-100"
+        class="btn btn-outline min-h-10 bg-base-100 sm:btn-sm sm:min-h-0"
         :aria-pressed="reveal"
         @click="reveal = !reveal"
       >
         {{ reveal ? t('ui.hide_2') : t('ui.show') }}
       </button>
-      <button type="button" class="btn btn-primary btn-sm u008-copy-btn" @click="copy">
+      <button
+        type="button"
+        class="btn btn-primary u008-copy-btn min-h-10 sm:btn-sm sm:min-h-0"
+        @click="copy"
+      >
         <span class="u008-ic" aria-hidden="true">
           <svg class="u008-cp" viewBox="0 0 24 24">
             <rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />
@@ -148,14 +176,42 @@ function download() {
       <button
         v-if="filename || downloadAction"
         type="button"
-        class="btn btn-outline btn-sm bg-base-100"
+        class="btn btn-outline min-h-10 bg-base-100 sm:btn-sm sm:min-h-0"
         @click="download"
       >
         {{ downloadLabel || t('ui.download') }}
       </button>
-      <button type="button" class="btn btn-ghost btn-sm ml-auto" @click="emit('acknowledged')">
+      <button
+        type="button"
+        class="btn btn-ghost ml-auto min-h-10 sm:btn-sm sm:min-h-0"
+        @click="requestClose"
+      >
         {{ t('ui.saved_close') }}
       </button>
+    </div>
+    <div
+      v-if="confirmingClose"
+      role="alert"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-error/30 bg-base-100 px-4 py-3 text-xs"
+    >
+      <span class="font-medium text-error">{{ t('ui.one_time_secret_unsaved_warning') }}</span>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-ghost min-h-9 sm:btn-xs sm:min-h-0"
+          @click="confirmingClose = false"
+        >
+          {{ t('ui.cancel') }}
+        </button>
+        <button
+          type="button"
+          data-confirm-close
+          class="btn btn-error min-h-9 sm:btn-xs sm:min-h-0"
+          @click="confirmClose"
+        >
+          {{ t('ui.discard_and_close') }}
+        </button>
+      </div>
     </div>
     <p class="text-xs font-medium" :class="failed ? 'text-error' : 'muted'" role="status">
       {{ outcome }}
@@ -237,5 +293,17 @@ function download() {
 }
 .u008-wrap.is-copied .u008-ok path {
   stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .u008-wrap.is-copied .u008-box::after,
+  .u008-wrap.is-copied .u008-surface::after {
+    animation: none;
+  }
+  .u008-ic svg,
+  .u008-ok path,
+  .u008-box,
+  .u008-surface {
+    transition: none;
+  }
 }
 </style>

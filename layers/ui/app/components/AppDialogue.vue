@@ -61,3 +61,13 @@ defineExpose({ open, showModal, close })
     </form>
   </dialog>
 </template>
+<style scoped>
+.modal {
+  overscroll-behavior: contain;
+}
+.modal :deep(.modal-box) {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+</style>

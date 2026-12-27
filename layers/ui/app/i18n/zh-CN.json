@@ -1361,5 +1361,8 @@
   "ui.security_group_two_step_recovery": "两步验证与恢复",
   "ui.security_group_danger": "危险操作",
   "ui.password_is_set": "已设置",
-  "ui.password_not_set": "未设置"
+  "ui.password_not_set": "未设置",
+  "ui.one_time_secret_unsaved_warning": "尚未复制或下载此凭据，关闭后将无法再次查看。",
+  "ui.discard_and_close": "仍要关闭",
+  "ui.total_tokens_count": "共 {0} 个"
 }

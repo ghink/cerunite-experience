@@ -17,20 +17,70 @@ const id = useId()
 const input = ref<HTMLInputElement | null>(null)
 const request = ref<HTMLButtonElement | null>(null)
 const focused = ref(false)
-const digits = computed(() => {
-  const clean = code.value.replace(/\s+/g, '')
-  return Array.from({ length: 6 }, (_, index) => clean[index] ?? '')
-})
-const activeIndex = computed(() => Math.min(5, code.value.replace(/\s+/g, '').length))
+const selectionStart = ref(0)
+const selectionEnd = ref(0)
 
-/** 处理整段粘贴，保留前导零并自动去除空白与非数字分隔符 */
+/** 统一清理空白并限制在 6 位，保证视觉格与实际提交值完全一致 */
+function sanitise(value: string) {
+  return value.replace(/\s+/g, '').slice(0, 6)
+}
+
+const cleanCode = computed(() => sanitise(code.value))
+const digits = computed(() => Array.from({ length: 6 }, (_, index) => cleanCode.value[index] ?? ''))
+
+/** 同步原生输入框的光标与选区位置到 6 格视觉状态 */
+function syncSelection() {
+  const el = input.value
+  if (!el) return
+  const len = cleanCode.value.length
+  const start = el.selectionStart ?? len
+  const end = el.selectionEnd ?? start
+  selectionStart.value = Math.min(len, Math.max(0, start))
+  selectionEnd.value = Math.min(len, Math.max(selectionStart.value, end))
+}
+
+/** 当前高亮激活的格子索引 */
+const activeIndex = computed(() => Math.min(5, selectionStart.value))
+
+/** 判断某个格子是否处于文本选中范围内 */
+function isSelected(index: number) {
+  return (
+    focused.value &&
+    selectionEnd.value > selectionStart.value &&
+    index >= selectionStart.value &&
+    index < selectionEnd.value
+  )
+}
+
+/** 拦截并清洗用户输入，阻止超长字符与中间空格进入模型 */
+function onInput(event: Event) {
+  const target = event.target as HTMLInputElement
+  const cleaned = sanitise(target.value)
+  if (target.value !== cleaned) {
+    target.value = cleaned
+  }
+  code.value = cleaned
+  void nextTick(syncSelection)
+}
+
+/** 处理整段粘贴，保留前导零并过滤空白与非数字分隔符 */
 function onPaste(event: ClipboardEvent) {
-  const pasted = event.clipboardData?.getData('text')
-  if (!pasted) return
+  event.preventDefault()
+  const pasted = event.clipboardData?.getData('text') || ''
   const numeric = pasted.replace(/\D/g, '').slice(0, 6)
   if (!numeric) return
-  event.preventDefault()
   code.value = numeric
+  if (input.value) {
+    input.value.value = numeric
+    input.value.setSelectionRange(numeric.length, numeric.length)
+  }
+  syncSelection()
+}
+
+/** 聚焦时同步真实光标位置 */
+function onFocus() {
+  focused.value = true
+  void nextTick(syncSelection)
 }
 
 /** 将焦点移动到代码字段 */
@@ -52,7 +102,7 @@ defineExpose({ focus, focusRequest })
         <label :for="id">{{ t('ui.verification_code') }}</label>
         <button
           ref="request"
-          class="btn btn-outline btn-sm border-base-300 text-xs tabular-nums"
+          class="btn btn-outline min-h-10 border-base-300 text-xs tabular-nums sm:btn-sm sm:min-h-0"
           type="button"
           :disabled="disabled || cooldown > 0"
           @click="emit('send')"
@@ -66,15 +116,22 @@ defineExpose({ focus, focusRequest })
         <input
           :id="id"
           ref="input"
-          v-model.trim="code"
+          :value="cleanCode"
+          name="verification_code"
           class="u406-native mono"
           :placeholder="t('ui.enter_verification_code')"
           autocomplete="one-time-code"
           inputmode="numeric"
+          spellcheck="false"
+          translate="no"
           :required="requested"
-          maxlength="12"
-          @focus="focused = true"
+          maxlength="6"
+          @input="onInput"
+          @focus="onFocus"
           @blur="focused = false"
+          @keyup="syncSelection"
+          @click="syncSelection"
+          @select="syncSelection"
           @paste="onPaste"
         />
         <div class="u406-row" aria-hidden="true">
@@ -84,7 +141,8 @@ defineExpose({ focus, focusRequest })
             class="u406-b"
             :class="{
               'is-fill': !!digit,
-              'is-cur': focused && index === activeIndex,
+              'is-sel': isSelected(index),
+              'is-cur': focused && selectionEnd === selectionStart && index === activeIndex,
             }"
           >
             <span :key="`${index}-${digit}`" class="u406-g" :class="{ 'is-pop': !!digit }">{{
@@ -131,6 +189,10 @@ defineExpose({ focus, focusRequest })
   background: var(--ux-surface-2);
   box-shadow: inset 0 0 0 1px var(--ux-ink-3);
 }
+.u406-b.is-sel {
+  background: var(--ux-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ux-accent);
+}
 .u406-b.is-cur {
   box-shadow:
     inset 0 0 0 1.5px var(--ux-accent),
@@ -153,6 +215,14 @@ defineExpose({ focus, focusRequest })
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .u406-g.is-pop {
+    animation: none;
+  }
+  .u406-b {
+    transition: none;
   }
 }
 </style>

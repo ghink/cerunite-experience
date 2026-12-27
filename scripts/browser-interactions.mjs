@@ -1200,33 +1200,40 @@ async function temporaryPasswordDelivery() {
   assert.equal(await evaluate(`${issued}.value`), 'second-synthetic-browser-password')
   assert.equal(await evaluate(`${password}.value`), '')
   await click('已保存，关闭')
+  await click('仍要关闭')
   await until(`!${issued}`)
 }
 
 /** 验证凭据收集块替换操作，并保护路由的启动 */
 async function oneTimeCredentialDelivery() {
   for (const page of [
-    { path: '/tokens', name: '令牌名称', create: '创建令牌' },
-    { path: '/admin/credentials', name: '凭证名称', create: '创建凭证' },
+    { path: '/tokens', name: '令牌名称', create: '创建令牌', modal: true },
+    { path: '/admin/credentials', name: '凭证名称', create: '创建凭证', modal: false },
   ]) {
     await send('Page.navigate', { url: `${applicationURL}${page.path}` })
+    if (page.modal) {
+      await until("document.querySelector('[data-open-create-token]')")
+      await evaluate("document.querySelector('[data-open-create-token]').click()")
+    }
     const field = labelledInput(page.name)
     await until(field)
     await input(field, 'Browser credential')
-    await click(page.create)
+    if (page.modal) {
+      await evaluate("document.querySelector('dialog[open] button[type=submit]').click()")
+    } else {
+      await click(page.create)
+    }
     const secret = 'document.querySelector(".one-time-secret input[readonly]")'
     await until(secret)
     const original = await evaluate(`${secret}.value`)
 
     assert.ok(original.startsWith('synthetic-'))
-    assert.equal(
-      await evaluate(
-        `Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(page.create)}).disabled`,
-      ),
-      true,
-    )
+    const triggerSelector = page.modal
+      ? "document.querySelector('[data-open-create-token]')"
+      : `Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(page.create)})`
+    assert.equal(await evaluate(`${triggerSelector}.disabled`), true)
     const count = issuedCredentials.length
-    await click(page.create)
+    await evaluate(`${triggerSelector}.click()`)
     assert.equal(issuedCredentials.length, count)
 
     confirmDiscard = false
@@ -1236,6 +1243,7 @@ async function oneTimeCredentialDelivery() {
     assert.equal(await evaluate('window.location.pathname'), page.path)
     assert.equal(await evaluate(`${secret}.value`), original)
     await click('已保存，关闭')
+    await click('仍要关闭')
     await until(`!${secret}`)
     await evaluate('document.querySelector("a[href=\\"/profile\\"]").click()')
     await until('window.location.pathname === "/profile"')
