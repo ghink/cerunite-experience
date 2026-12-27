@@ -11,6 +11,7 @@ const currentPassword = ref(''),
   password = ref(''),
   confirmPassword = ref('')
 const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
+const detailsEl = ref<HTMLDetailsElement | null>(null)
 const currentInput = ref<HTMLInputElement | null>(null)
 const passwordInput = ref<HTMLInputElement | null>(null)
 const confirmInput = ref<HTMLInputElement | null>(null)
@@ -47,8 +48,11 @@ function rejectedField(failure: unknown) {
   return undefined
 }
 
-/** 将焦点转移到需要修正的被拒绝提交的内容上 */
+/** 将焦点转移到需要修正的被拒绝提交的内容上，必要时自动展开折叠面板 */
 async function focusFailure() {
+  if (detailsEl.value && !detailsEl.value.open) {
+    detailsEl.value.open = true
+  }
   await nextTick()
   if (!error.value) return
   const fields = {
@@ -83,6 +87,7 @@ async function changePassword() {
     } catch (failure) {
       if (current === currentPassword.value && replacement === password.value)
         invalid.value = rejectedField(failure)
+      if (detailsEl.value && !detailsEl.value.open) detailsEl.value.open = true
       throw failure
     }
 
@@ -103,18 +108,18 @@ async function changePassword() {
 </script>
 <template>
   <section class="panel overflow-hidden" aria-labelledby="security-password-title">
-    <details class="group">
+    <details ref="detailsEl" class="group">
       <summary
-        class="flex cursor-pointer list-none flex-wrap items-center gap-4 px-6 py-5 transition hover:bg-base-200/40"
+        class="security-password-summary flex cursor-pointer list-none flex-wrap items-center gap-4 px-6 py-5 transition hover:bg-base-200/40"
       >
         <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
           ><AppIcon name="lock" :size="20"
         /></span>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2.5">
-            <h3 id="security-password-title" class="section-title">
+            <span id="security-password-title" class="section-title">
               {{ t('ui.sign_in_password') }}
-            </h3>
+            </span>
             <span class="pill" :class="!hasPassword && 'pill-off'">
               {{ hasPassword ? t('ui.password_is_set') : t('ui.password_not_set') }}
             </span>
@@ -127,7 +132,7 @@ async function changePassword() {
             }}
           </p>
         </div>
-        <span class="btn btn-outline btn-sm pointer-events-none">
+        <span class="btn btn-outline pointer-events-none min-h-10 sm:btn-sm sm:min-h-0">
           {{ hasPassword ? t('ui.update_password') : t('ui.set_password') }}
         </span>
       </summary>
@@ -140,6 +145,7 @@ async function changePassword() {
           }}<input
             ref="currentInput"
             v-model="currentPassword"
+            name="current_password"
             type="password"
             class="input"
             autocomplete="current-password"
@@ -147,27 +153,29 @@ async function changePassword() {
             :aria-describedby="invalid === 'current_password' ? feedbackID : undefined"
             required /></label
         ><label class="field"
-          >{{ t('ui.new_password')
-          }}<input
-            ref="passwordInput"
-            v-model="password"
-            v-password-validity="lengthError"
-            type="password"
-            class="input"
-            autocomplete="new-password"
-            :aria-invalid="invalid === 'password' || undefined"
-            :aria-describedby="invalid === 'password' ? feedbackID : undefined"
-            :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
-            required
-          /><PasswordStrengthMeter :password="password" :min-length="minLength" /><small
-            v-if="lengthError"
-            >{{ lengthError }}</small
-          ></label
+          >{{ t('ui.new_password') }}
+          <div class="space-y-2">
+            <input
+              ref="passwordInput"
+              v-model="password"
+              v-password-validity="lengthError"
+              name="new_password"
+              type="password"
+              class="input"
+              autocomplete="new-password"
+              :aria-invalid="invalid === 'password' || undefined"
+              :aria-describedby="invalid === 'password' ? feedbackID : undefined"
+              :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
+              required
+            /><PasswordStrengthMeter :password="password" :min-length="minLength" />
+          </div>
+          <small v-if="lengthError">{{ lengthError }}</small></label
         ><label class="field"
           >{{ t('ui.confirm_new_password')
           }}<input
             ref="confirmInput"
             v-model="confirmPassword"
+            name="confirm_password"
             type="password"
             class="input"
             autocomplete="new-password"
@@ -186,7 +194,7 @@ async function changePassword() {
           </p>
           <button
             type="submit"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary min-h-10 sm:btn-sm sm:min-h-0"
             :disabled="busy"
             aria-describedby="security-password-consequence"
           >
@@ -197,3 +205,8 @@ async function changePassword() {
     </details>
   </section>
 </template>
+<style scoped>
+.security-password-summary::-webkit-details-marker {
+  display: none;
+}
+</style>

@@ -89,7 +89,7 @@ function revoke(id: string) {
               {{ t('ui.link_wechat_or_alipay_mini_programs_and_manage_your_account') }}
             </p>
           </div>
-          <span v-if="linked.loaded.value" class="pill-muted mono">{{ identities.length }}</span>
+          <span v-if="linked.loaded.value" class="pill-muted mono">{{ linked.total.value }}</span>
         </div>
         <ReadState
           class="divide-y divide-base-300"
@@ -132,7 +132,7 @@ function revoke(id: string) {
               </div>
               <button
                 type="button"
-                class="btn btn-ghost btn-sm text-error"
+                class="btn btn-ghost min-h-10 text-error sm:btn-sm sm:min-h-0"
                 :disabled="busy"
                 @click="unlink(item.id)"
               >
@@ -166,7 +166,7 @@ function revoke(id: string) {
               {{ t('ui.see_which_products_you_have_authorised_and_choose_which_connections') }}
             </p>
           </div>
-          <span v-if="granted.loaded.value" class="pill-muted mono">{{ apps.length }}</span>
+          <span v-if="granted.loaded.value" class="pill-muted mono">{{ granted.total.value }}</span>
         </div>
         <ReadState
           class="divide-y divide-base-300"
@@ -211,7 +211,7 @@ function revoke(id: string) {
             </div>
             <button
               type="button"
-              class="btn btn-outline btn-sm text-error"
+              class="btn btn-outline min-h-10 text-error sm:btn-sm sm:min-h-0"
               :disabled="busy"
               @click="revoke(app.client_id)"
             >

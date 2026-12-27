@@ -1253,6 +1253,10 @@ async function oneTimeCredentialDelivery() {
 /** 使用 Unicode 输入检查新密码的本地有效性和可见性 */
 async function passwordLength() {
   await send('Page.navigate', { url: applicationURL + '/security' })
+  await until("document.querySelector('section[aria-labelledby=security-password-title] summary')")
+  await evaluate(
+    "(() => { const d = document.querySelector('section[aria-labelledby=security-password-title] details'); if (d && !d.open) d.querySelector('summary')?.click() })()",
+  )
   const field = "document.querySelector('input[autocomplete=new-password]')"
   await until(field)
   const minimum = publicConfig.password_min_length

@@ -3,10 +3,41 @@
 const { t } = useLocale()
 const { items, dismiss, pause, resume } = useToasts()
 const target = shallowRef<HTMLElement | string>('body')
-const pausedIds = reactive(new Set<number>())
+const pauseReasons = reactive<Record<number, { pointer: boolean; focus: boolean }>>({})
 const dragOffsets = reactive<Record<number, number>>({})
-const dragStart = new Map<number, { x: number; t: number }>()
+const dragStart = new Map<number, { pointerId: number; x: number; t: number }>()
 let observer: MutationObserver | undefined
+
+/** 清理已销毁通知对应的暂停和拖拽状态，避免长时间停留后状态泄漏 */
+function cleanupStale(activeIds: Set<number>) {
+  for (const key of Object.keys(pauseReasons)) {
+    const id = Number(key)
+    if (!activeIds.has(id)) Reflect.deleteProperty(pauseReasons, id)
+  }
+  for (const key of Object.keys(dragOffsets)) {
+    const id = Number(key)
+    if (!activeIds.has(id)) Reflect.deleteProperty(dragOffsets, id)
+  }
+  for (const id of dragStart.keys()) {
+    if (!activeIds.has(id)) dragStart.delete(id)
+  }
+}
+
+watch(
+  () => items.value.map((item) => item.id),
+  (ids) => {
+    cleanupStale(new Set(ids))
+  },
+)
+
+/** 在窗口失焦或手势中断时复位所有进行中的拖拽 */
+function clearAllDrags() {
+  for (const id of dragStart.keys()) {
+    dragOffsets[id] = 0
+  }
+  dragStart.clear()
+}
+
 onMounted(() => {
   // 针对活动模态，以提供可见且可操作的反馈
   const sync = () => {
@@ -21,18 +52,35 @@ onMounted(() => {
     attributes: true,
     attributeFilter: ['open'],
   })
+  window.addEventListener('blur', clearAllDrags)
 })
-onBeforeUnmount(() => observer?.disconnect())
 
-/** 暂停通知倒计时并标记视觉进度条暂停 */
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('blur', clearAllDrags)
+  clearAllDrags()
+})
+
+/** 判断该通知当前是否处于指针悬停或键盘聚焦暂停状态 */
+function isPaused(id: number) {
+  const entry = pauseReasons[id]
+  return Boolean(entry?.pointer) || Boolean(entry?.focus)
+}
+
+/** 暂停通知倒计时并独立记录悬停/聚焦原因 */
 function hold(id: number, reason: 'pointer' | 'focus') {
-  pausedIds.add(id)
+  const entry = (pauseReasons[id] ??= { pointer: false, focus: false })
+  entry[reason] = true
   pause(id, reason)
 }
 
 /** 恢复通知倒计时 */
 function release(id: number, reason: 'pointer' | 'focus') {
-  pausedIds.delete(id)
+  const entry = pauseReasons[id]
+  if (entry) {
+    entry[reason] = false
+    if (!entry.pointer && !entry.focus) Reflect.deleteProperty(pauseReasons, id)
+  }
   resume(id, reason)
 }
 
@@ -42,11 +90,11 @@ function blur(event: FocusEvent, id: number) {
     release(id, 'focus')
 }
 
-/** 支持轻扫手势关闭通知 */
+/** 支持单指轻扫手势关闭通知，忽略第二根手指和按钮点击 */
 function onPointerDown(event: PointerEvent, id: number) {
-  if (event.button !== 0) return
+  if (event.button !== 0 || dragStart.has(id)) return
   if ((event.target as HTMLElement | null)?.closest('button')) return
-  dragStart.set(id, { x: event.clientX, t: event.timeStamp })
+  dragStart.set(id, { pointerId: event.pointerId, x: event.clientX, t: event.timeStamp })
   dragOffsets[id] = 0
   try {
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -58,19 +106,27 @@ function onPointerDown(event: PointerEvent, id: number) {
 /** 更新滑动偏移 */
 function onPointerMove(event: PointerEvent, id: number) {
   const start = dragStart.get(id)
-  if (!start) return
+  if (start?.pointerId !== event.pointerId) return
   dragOffsets[id] = event.clientX - start.x
 }
 
-/** 释放滑动，超过阈值或速度时关闭通知 */
+/** 在手势被浏览器取消或丢失捕获时平滑复位而不误关通知 */
+function cancelDrag(event: PointerEvent, id: number) {
+  const start = dragStart.get(id)
+  if (start?.pointerId !== event.pointerId) return
+  dragStart.delete(id)
+  dragOffsets[id] = 0
+}
+
+/** 释放滑动，需达到位移阈值或带有足够位移的快速轻扫才关闭通知 */
 function onPointerUp(event: PointerEvent, id: number) {
   const start = dragStart.get(id)
-  if (!start) return
+  if (start?.pointerId !== event.pointerId) return
   dragStart.delete(id)
   const dx = event.clientX - start.x
   const dt = Math.max(1, event.timeStamp - start.t)
   const velocity = Math.abs(dx) / dt
-  if (Math.abs(dx) >= 84 || velocity > 0.55) {
+  if (Math.abs(dx) >= 84 || (Math.abs(dx) >= 24 && velocity > 0.55)) {
     dragOffsets[id] = 0
     dismiss(id)
     return
@@ -86,7 +142,7 @@ function onPointerUp(event: PointerEvent, id: number) {
           v-for="item in items"
           :key="item.id"
           class="feedback-toast u435-toast"
-          :class="[`feedback-toast-${item.kind}`, { 'is-paused': pausedIds.has(item.id) }]"
+          :class="[`feedback-toast-${item.kind}`, { 'is-paused': isPaused(item.id) }]"
           :style="
             dragOffsets[item.id]
               ? {
@@ -104,7 +160,8 @@ function onPointerUp(event: PointerEvent, id: number) {
           @pointerdown="onPointerDown($event, item.id)"
           @pointermove="onPointerMove($event, item.id)"
           @pointerup="onPointerUp($event, item.id)"
-          @pointercancel="onPointerUp($event, item.id)"
+          @pointercancel="cancelDrag($event, item.id)"
+          @lostpointercapture="cancelDrag($event, item.id)"
         >
           <span class="u435-badge" :class="`u435-badge-${item.kind}`" aria-hidden="true">
             <svg v-if="item.kind === 'success'" viewBox="0 0 24 24" class="u435-check">
@@ -117,7 +174,7 @@ function onPointerUp(event: PointerEvent, id: number) {
           </p>
           <button
             type="button"
-            class="feedback-toast-close"
+            class="feedback-toast-close min-h-9 min-w-9 sm:min-h-8 sm:min-w-8"
             :aria-label="t('ui.dismiss_notification')"
             @click="dismiss(item.id)"
           >
@@ -205,6 +262,7 @@ function onPointerUp(event: PointerEvent, id: number) {
     display: none;
   }
   .u435-check path {
+    animation: none;
     stroke-dashoffset: 0;
   }
 }

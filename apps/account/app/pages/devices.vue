@@ -18,6 +18,12 @@ const { items: sessions, start: load, page, total } = devices
 const currentSessions = computed(() => sessions.value.filter((session) => session.current))
 const otherSessions = computed(() => sessions.value.filter((session) => !session.current))
 const hasRegion = computed(() => sessions.value.some((session) => locationName(session.location)))
+const activePage = ref(true)
+/** 报告当前页面是否仍处于挂载状态 */
+const isMounted = () => activePage.value
+onScopeDispose(() => {
+  activePage.value = false
+})
 const methods = useTranslated<Record<string, string>>(() => ({
   password: t('ui.password_2'),
   email_code: t('ui.verification_code_2'),
@@ -69,23 +75,40 @@ async function revokeOthers() {
     action: t('ui.sign_out_other_devices'),
     danger: true,
   })
-  if (!confirmed) return
+  if (!confirmed || !isMounted()) return
   await run(async () => {
-    const results = await Promise.allSettled(
-      targets.map((session) =>
-        sdk.call('deleteAccountSessionsById', { params: { id: session.id } }),
-      ),
-    )
-    const failed = results.filter((entry) => entry.status === 'rejected').length
-    await devices.refresh()
-    if (failed > 0) {
+    let succeeded = 0
+    const failed: unknown[] = []
+    for (const session of targets) {
+      if (!isMounted()) return
+      try {
+        const result = await sdk.call('deleteAccountSessionsById', { params: { id: session.id } })
+        succeeded++
+        if (result.current_session_ended) {
+          await completeLogout(result)
+          return
+        }
+      } catch (failure) {
+        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
+          throw failure
+        }
+        failed.push(failure)
+      }
+    }
+    if (!isMounted()) return
+    const refreshed = await devices.refresh()
+    if (!isMounted()) return
+    if (failed.length === targets.length) {
+      throw failed[0]
+    }
+    if (failed.length > 0) {
       error.value = t('ui.sign_out_other_devices_partial_failure', {
-        0: targets.length - failed,
-        1: failed,
+        0: succeeded,
+        1: failed.length,
       })
       return
     }
-    success.value = t('ui.device_signed_out')
+    if (refreshed) success.value = t('ui.device_signed_out')
   })
 }
 
@@ -131,7 +154,7 @@ function deviceIcon(ua: string) {
       <button
         v-if="otherSessions.length"
         type="button"
-        class="btn btn-outline btn-sm"
+        class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
         :disabled="busy"
         @click="revokeOthers"
       >
@@ -151,12 +174,12 @@ function deviceIcon(ua: string) {
         :empty-text="t('ui.no_active_devices')"
         @retry="devices.retry"
       >
-        <div
+        <h2
           v-if="currentSessions.length"
-          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold text-muted"
+          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold tracking-normal text-muted"
         >
           {{ t('ui.this_device') }}
-        </div>
+        </h2>
         <article
           v-for="session in currentSessions"
           :key="session.id"
@@ -169,7 +192,9 @@ function deviceIcon(ua: string) {
           </span>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2.5">
-              <h2 class="text-sm font-semibold">{{ deviceName(session.user_agent) }}</h2>
+              <h3 class="text-sm font-semibold tracking-normal">
+                {{ deviceName(session.user_agent) }}
+              </h3>
               <span class="pill">{{ t('ui.this_device') }}</span>
               <span v-if="session.audience === 'native'" class="pill-muted">{{
                 t('ui.mini_program_login')
@@ -202,7 +227,7 @@ function deviceIcon(ua: string) {
           </div>
           <button
             type="button"
-            class="btn btn-ghost btn-sm text-error"
+            class="btn btn-ghost min-h-10 text-error sm:btn-sm sm:min-h-0"
             :disabled="busy"
             @click="revoke(session)"
           >
@@ -210,12 +235,12 @@ function deviceIcon(ua: string) {
           </button>
         </article>
 
-        <div
+        <h2
           v-if="otherSessions.length"
-          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold text-muted"
+          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold tracking-normal text-muted"
         >
           {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
-        </div>
+        </h2>
         <article
           v-for="session in otherSessions"
           :key="session.id"
@@ -228,7 +253,9 @@ function deviceIcon(ua: string) {
           </span>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2.5">
-              <h2 class="text-sm font-semibold">{{ deviceName(session.user_agent) }}</h2>
+              <h3 class="text-sm font-semibold tracking-normal">
+                {{ deviceName(session.user_agent) }}
+              </h3>
               <span v-if="session.audience === 'native'" class="pill-muted">{{
                 t('ui.mini_program_login')
               }}</span>
@@ -260,7 +287,7 @@ function deviceIcon(ua: string) {
           </div>
           <button
             type="button"
-            class="btn btn-ghost btn-sm text-error"
+            class="btn btn-ghost min-h-10 text-error sm:btn-sm sm:min-h-0"
             :disabled="busy"
             @click="revoke(session)"
           >
@@ -293,7 +320,7 @@ function deviceIcon(ua: string) {
       </div>
       <button
         type="button"
-        class="btn btn-outline btn-sm border-error/40 text-error"
+        class="btn btn-outline min-h-10 border-error/40 text-error sm:btn-sm sm:min-h-0"
         :disabled="busy"
         @click="revokeAll"
       >

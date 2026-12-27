@@ -28,6 +28,20 @@ export function createThemeController(browser: Window): {
     root.dataset.theme = resolved.value === 'dark' ? 'cerunite-dark' : 'cerunite'
     root.dataset.themeMode = preference.value
     root.style.colorScheme = resolved.value
+    const doc = browser.document as Partial<Document>
+    const head = doc.head
+    if (head) {
+      const colour = resolved.value === 'dark' ? '#141d20' : '#f5f7f7'
+      let meta = head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+      if (!meta) {
+        meta = doc.createElement?.('meta') ?? null
+        if (meta) {
+          meta.name = 'theme-color'
+          head.appendChild(meta)
+        }
+      }
+      if (meta) meta.content = colour
+    }
   }
   /** 保存并应用新选择的主题偏好设置 */
   function setPreference(value: ThemePreference) {

@@ -203,8 +203,18 @@
   a,
   input,
   textarea,
-  select {
+  select,
+  summary {
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  [id] {
+    scroll-margin-top: 5.5rem;
+  }
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
   }
   button:not(:disabled),
   a {
@@ -301,17 +311,23 @@
   .select {
     min-width: 0;
     width: 100%;
+    color: var(--color-base-content);
     background: var(--color-base-100);
     border-color: var(--ui-control-border);
     transition:
       border-color 160ms ease,
       box-shadow 160ms ease;
   }
+  .select option {
+    color: var(--color-base-content);
+    background-color: var(--color-base-100);
+  }
   .input:focus,
   .input:focus-within,
   .textarea:focus,
   .select:focus {
-    outline: none;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
     border-color: var(--color-primary);
     box-shadow: 0 0 0 3px var(--ux-accent-soft);
   }
@@ -434,6 +450,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    border: 1px solid transparent;
     border-radius: 100px;
     padding: 0.25rem 0.65rem;
     font-size: 0.75rem;
@@ -445,12 +462,13 @@
   .pill-off {
     background: var(--ui-pill-muted-bg);
     color: var(--ui-pill-muted-fg);
-    border: 1px solid var(--ui-pill-muted-border);
+    border-color: var(--ui-pill-muted-border);
   }
   .pill-muted {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
+    border: 1px solid var(--ui-pill-muted-border);
     border-radius: 100px;
     padding: 0.25rem 0.65rem;
     font-size: 0.75rem;
@@ -458,16 +476,16 @@
     line-height: 1.2;
     background: var(--ui-pill-muted-bg);
     color: var(--ui-pill-muted-fg);
-    border: 1px solid var(--ui-pill-muted-border);
   }
   .pill-warn {
     background: var(--ui-warning-soft);
     color: var(--color-warning);
-    border: 1px solid var(--ui-warning-border);
+    border-color: var(--ui-warning-border);
   }
   .pill-danger {
     background: var(--ui-error-soft);
     color: var(--color-error);
+    border-color: transparent;
   }
   .mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -550,6 +568,28 @@
     position: absolute;
     width: 100%;
   }
+  /* 减少运动偏好禁用位移与装饰动效，但保留加载旋转指示器的运转 */
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      animation: none;
+    }
+    .btn,
+    .input,
+    .textarea,
+    .select,
+    .bootstrap-enter-active,
+    .bootstrap-leave-active,
+    .feedback-toast-enter-active,
+    .feedback-toast-leave-active,
+    .feedback-toast-move {
+      transition: none;
+    }
+    .btn:active:not(:disabled),
+    .feedback-toast-enter-from,
+    .feedback-toast-leave-to {
+      transform: none;
+    }
+  }
 }
 @keyframes bootstrap-spin {
   to {
@@ -564,16 +604,5 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-/* 减少运动偏好保留微弱过渡终点并禁用位移动画 */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
   }
 }

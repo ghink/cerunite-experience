@@ -7,45 +7,82 @@ useHead(() => ({ title: t('ui.account_overview') }))
 const { user } = useAccount()
 const sdk = useCeruniteAPI('account')
 const uidStatus = ref('')
+const uidFailed = ref(false)
 const passkeyCount = ref<number | null>(null)
 const deviceCount = ref<number | null>(null)
 const appCount = ref<number | null>(null)
 const expiringToken = ref<PersonalToken | null>(null)
+let overviewController: AbortController | null = null
+let uidStatusTimer: ReturnType<typeof setTimeout> | undefined
+let activePage = true
 
 /** 复制 12 位账号 UID */
 async function copyUID() {
   const uid = user.value?.uid
   if (!uid) return
+  if (uidStatusTimer) clearTimeout(uidStatusTimer)
   try {
     await navigator.clipboard.writeText(uid)
+    uidFailed.value = false
     uidStatus.value = t('ui.copied')
   } catch {
+    uidFailed.value = true
     uidStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
+  uidStatusTimer = setTimeout(() => {
+    uidStatus.value = ''
+    uidFailed.value = false
+  }, 3000)
 }
 
 /** 轻量读取概览状态卡片数据，失败时静默保持兜底展示 */
 async function loadOverview() {
+  overviewController?.abort()
+  const controller = new AbortController()
+  overviewController = controller
+  const { signal } = controller
   const [passkeys, sessions, apps, tokens] = await Promise.allSettled([
-    sdk.call('getAccountPasskeys'),
-    sdk.call('getAccountSessions', { query: { page: 1 } }),
-    sdk.call('getAccountApps', { query: { page: 1 } }),
-    sdk.call('getAccountPersonalTokens', { query: { page: 1 } }),
+    sdk.call('getAccountPasskeys', { signal }),
+    sdk.call('getAccountSessions', { signal, query: { page: 1 } }),
+    sdk.call('getAccountApps', { signal, query: { page: 1 } }),
+    sdk.call('getAccountPersonalTokens', { signal, query: { page: 1 } }),
   ])
+  if (!activePage || signal.aborted) return
   if (passkeys.status === 'fulfilled') passkeyCount.value = passkeys.value.passkeys.length
   if (sessions.status === 'fulfilled') deviceCount.value = sessions.value.total
   if (apps.status === 'fulfilled') appCount.value = apps.value.total
   if (tokens.status === 'fulfilled') {
-    const horizon = Date.now() + 14 * 24 * 60 * 60 * 1000
+    const now = Date.now()
+    const horizon = now + 14 * 24 * 60 * 60 * 1000
     expiringToken.value =
-      tokens.value.items.find(
-        (item) => item.usable && item.expires_at && new Date(item.expires_at).getTime() <= horizon,
-      ) ?? null
+      tokens.value.items.find((item) => {
+        if (!item.usable || !item.expires_at) return false
+        const expiresAt = new Date(item.expires_at).getTime()
+        return expiresAt > now && expiresAt <= horizon
+      }) ?? null
   }
 }
 
+watch(
+  () => user.value?.uid,
+  (uid, previous) => {
+    if (!uid || uid === previous) return
+    passkeyCount.value = null
+    deviceCount.value = null
+    appCount.value = null
+    expiringToken.value = null
+    void loadOverview()
+  },
+)
+
 onMounted(() => {
   void loadOverview()
+})
+
+onScopeDispose(() => {
+  activePage = false
+  overviewController?.abort()
+  if (uidStatusTimer) clearTimeout(uidStatusTimer)
 })
 </script>
 <template>
@@ -84,19 +121,26 @@ onMounted(() => {
               <button
                 v-if="user?.uid"
                 type="button"
-                class="btn btn-outline btn-xs h-6 min-h-6 px-2 text-[11px]"
+                class="btn btn-outline min-h-9 px-2.5 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
                 @click="copyUID"
               >
                 {{ t('ui.copy') }}
               </button>
-              <span v-if="uidStatus" role="status" class="text-xs text-primary">{{
-                uidStatus
-              }}</span>
+              <span
+                v-if="uidStatus"
+                role="status"
+                class="text-xs"
+                :class="uidFailed ? 'text-error' : 'text-primary'"
+                >{{ uidStatus }}</span
+              >
             </span>
           </div>
         </div>
       </div>
-      <NuxtLink class="btn btn-outline btn-sm w-full sm:w-auto" to="/profile">
+      <NuxtLink
+        class="btn btn-outline min-h-11 w-full sm:btn-sm sm:min-h-0 sm:w-auto"
+        to="/profile"
+      >
         {{ t('ui.edit_profile') }}
         <AppIcon name="arrow" :size="14" />
       </NuxtLink>
