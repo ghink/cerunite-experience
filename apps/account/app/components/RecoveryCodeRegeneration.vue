@@ -29,9 +29,9 @@ async function regenerate() {
 </script>
 <template>
   <section class="panel p-6" aria-labelledby="recovery-regeneration-title">
-    <h2 id="recovery-regeneration-title" class="section-title">
+    <h3 id="recovery-regeneration-title" class="section-title">
       {{ t('ui.regenerate_recovery_codes') }}
-    </h2>
+    </h3>
     <p class="muted mt-2 text-xs">
       {{ t('ui.requires_recent_authentication_and_a_valid_authenticator_or_recovery_code') }}
     </p>
@@ -41,8 +41,11 @@ async function regenerate() {
         }}<input
           :ref="entry.input"
           v-model.trim="code"
-          class="input"
+          name="recovery_totp_code"
+          class="input mono"
           autocomplete="one-time-code"
+          spellcheck="false"
+          translate="no"
           required
           maxlength="32" /></label
       ><button type="submit" class="btn btn-outline h-12" :disabled="busy || unavailable">

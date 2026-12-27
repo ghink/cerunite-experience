@@ -101,4 +101,11 @@ defineProps<{ title?: string; description: string }>()
     opacity: 1;
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .u440-il,
+  .u440-il .sh,
+  .u440-il .sp {
+    animation: none;
+  }
+}
 </style>

@@ -216,7 +216,10 @@ async function completeReset() {
         />
         <PasskeyLogin v-if="mode === 'login'" :complete="complete" />
       </template>
-      <p v-if="publicConfig?.terms_url || publicConfig?.privacy_url" class="muted mt-5 text-xs">
+      <p
+        v-if="publicConfig?.terms_url || publicConfig?.privacy_url"
+        class="muted mt-5 text-xs lg:hidden"
+      >
         {{ t('ui.please_read')
         }}<a
           v-if="publicConfig.terms_url"

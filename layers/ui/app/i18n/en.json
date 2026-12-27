@@ -1364,5 +1364,9 @@
   "ui.password_not_set": "Not set",
   "ui.one_time_secret_unsaved_warning": "You haven’t copied or downloaded this secret yet. Once closed, it cannot be viewed again.",
   "ui.discard_and_close": "Close anyway",
-  "ui.total_tokens_count": "{0} total"
+  "ui.total_tokens_count": "{0} total",
+  "ui.password_strength_weak": "Password strength: Weak",
+  "ui.password_strength_fair": "Password strength: Fair",
+  "ui.password_strength_good": "Password strength: Good",
+  "ui.password_strength_strong": "Password strength: Strong"
 }

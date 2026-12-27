@@ -106,14 +106,14 @@ async function removePasskey(id: string) {
             <button
               type="button"
               ref="confirmControl"
-              class="btn btn-error btn-sm"
+              class="btn btn-error min-h-10 sm:btn-sm sm:min-h-0"
               :disabled="busy"
               @click="removePasskey(key.id)"
             >
               {{ t('ui.confirm_removal') }}</button
             ><button
               type="button"
-              class="btn btn-ghost btn-sm"
+              class="btn btn-ghost min-h-10 sm:btn-sm sm:min-h-0"
               :disabled="busy"
               @click="removing = ''"
             >
@@ -123,7 +123,7 @@ async function removePasskey(id: string) {
           <button
             type="button"
             v-else
-            class="btn btn-ghost btn-sm ml-auto text-error"
+            class="btn btn-ghost ml-auto min-h-10 text-error sm:btn-sm sm:min-h-0"
             :disabled="busy"
             @click="askRemoval(key.id)"
           >

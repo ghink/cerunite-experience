@@ -232,30 +232,20 @@ async function authenticate() {
   stop-color: var(--ux-accent);
 }
 .u407.is-scan .u407-b {
-  width: 112px;
-  height: 112px;
-  border-radius: 32px;
+  border-radius: 14px;
   background: var(--ux-surface);
-  color: color-mix(in srgb, var(--ux-ink-3) 65%, transparent);
+  color: var(--ux-accent);
   box-shadow:
-    inset 0 0 0 1px var(--ux-line-2),
-    0 18px 40px -22px var(--ux-shadow-strong);
+    inset 0 0 0 1.5px var(--ux-accent),
+    0 0 0 4px var(--ux-accent-soft);
   cursor: default;
 }
-.u407.is-scan .u407-content {
-  gap: 0;
-}
-.u407.is-scan .u407-t {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
 .u407.is-scan .u407-fp {
-  width: 58px;
-  height: 58px;
+  width: 26px;
+  height: 26px;
 }
 .u407.is-scan .u407-fp path {
-  stroke-width: 2.6;
+  stroke-width: 2.8;
   animation: u407-draw 0.55s var(--ux-ease) backwards;
   animation-delay: calc(0.12s + var(--i) * 65ms);
 }
@@ -287,6 +277,18 @@ async function authenticate() {
   100% {
     opacity: 0;
     transform: translateY(56px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .u407-b,
+  .u407-t,
+  .u407-fp {
+    transition: none;
+  }
+  .u407.is-scan .u407-fp path,
+  .u407.is-scan .u407-fp .cr,
+  .u407.is-scan .u407-fp .sl {
+    animation: none;
   }
 }
 </style>

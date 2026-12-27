@@ -10,6 +10,8 @@ const props = defineProps<{
   captcha: (action: string) => Promise<CaptchaProof | undefined>
   complete: AuthenticationContinuation
 }>()
+/** 同步当前选择的登录标签模式给外层容器 */
+const emit = defineEmits<{ 'update:method': [value: PublicConfig['login_preference']] }>()
 const { t } = useLocale()
 const sdk = useCeruniteAPI('account')
 const { request, preserve, binding } = useAuthenticationContext()
@@ -21,6 +23,11 @@ const shaking = ref(false)
 const page = useAttemptGuard(() => binding.value)
 const identifierField = ref<{ focus: () => void } | null>(null)
 const passwordField = ref<HTMLInputElement>()
+const passwordTab = ref<HTMLButtonElement | null>(null)
+const codeTab = ref<HTMLButtonElement | null>(null)
+const panelId = useId()
+const passwordTabId = useId()
+const codeTabId = useId()
 const { page: alternative, note: noteAlternative, clear: clearAlternative } = useEntryAlternative()
 const contact = useContactCode(
   () => ({ identifier: identifier.value, purpose: 'login', request_id: request.value }),
@@ -39,6 +46,7 @@ const method = computed({
     choice.value = value
   },
 })
+const activeTabId = computed(() => (method.value === 'code' ? codeTabId : passwordTabId))
 const password = useEnteredSecret(() => JSON.stringify([method.value, binding.value]))
 watch(
   binding,
@@ -64,9 +72,14 @@ watch(
   },
   { flush: 'sync' },
 )
-watch(method, () => {
-  showPassword.value = false
-})
+watch(
+  method,
+  (current) => {
+    showPassword.value = false
+    emit('update:method', current)
+  },
+  { immediate: true },
+)
 
 /** 仅对配置了投递路由的标识符请求代码 */
 function sendCode() {
@@ -145,13 +158,32 @@ function focusIdentifier() {
 }
 
 /** 切换到指定的登录模式并聚焦下一项控件 */
-async function selectMethod(nextMethod: PublicConfig['login_preference']) {
+async function selectMethod(nextMethod: PublicConfig['login_preference'], keepTabFocus = false) {
   if (method.value === nextMethod) return
   method.value = nextMethod
   await nextTick()
+  if (keepTabFocus) {
+    ;(nextMethod === 'code' ? codeTab.value : passwordTab.value)?.focus()
+    return
+  }
   if (method.value === 'code' && canSendCode.value) codeField.value?.focusRequest()
   else if (method.value === 'password' && identifier.value) passwordField.value?.focus()
   else focusIdentifier()
+}
+
+/** 处理 WAI-ARIA 标签栏的左右方向键、Home 与 End 漫游焦点 */
+function onTabKeydown(event: KeyboardEvent) {
+  let target: PublicConfig['login_preference'] | undefined
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    target = method.value === 'password' ? 'code' : 'password'
+  } else if (event.key === 'Home') {
+    target = 'password'
+  } else if (event.key === 'End') {
+    target = 'code'
+  }
+  if (!target) return
+  event.preventDefault()
+  void selectMethod(target, true)
 }
 
 /** 切换表单后，将焦点移到下一项需要填写或操作的控件 */
@@ -163,29 +195,49 @@ defineExpose({ focusIdentifier })
 </script>
 <template>
   <fieldset class="ux u403 min-w-0" :disabled="submitted">
-    <div v-if="codeAvailable" class="mode-tabs" role="tablist" :aria-label="t('ui.sign_in')">
+    <div
+      v-if="codeAvailable"
+      class="mode-tabs"
+      role="tablist"
+      :aria-label="t('ui.sign_in')"
+      @keydown="onTabKeydown"
+    >
       <button
+        :id="passwordTabId"
+        ref="passwordTab"
         type="button"
         role="tab"
         class="mode-tab"
         :class="{ active: method === 'password' }"
         :aria-selected="method === 'password'"
+        :aria-controls="panelId"
+        :tabindex="method === 'password' ? 0 : -1"
         @click="selectMethod('password')"
       >
         {{ t('ui.password_sign_in_tab') }}
       </button>
       <button
+        :id="codeTabId"
+        ref="codeTab"
         type="button"
         role="tab"
         class="mode-tab"
         :class="{ active: method === 'code' }"
         :aria-selected="method === 'code'"
+        :aria-controls="panelId"
+        :tabindex="method === 'code' ? 0 : -1"
         @click="selectMethod('code')"
       >
         {{ t('ui.code_or_link_sign_in_tab') }}
       </button>
     </div>
-    <form class="space-y-4" @submit.prevent="submit">
+    <form
+      :id="panelId"
+      :role="codeAvailable ? 'tabpanel' : undefined"
+      :aria-labelledby="codeAvailable ? activeTabId : undefined"
+      class="space-y-4"
+      @submit.prevent="submit"
+    >
       <IdentifierInput
         ref="identifierField"
         v-model="identifier"
@@ -206,14 +258,11 @@ defineExpose({ focusIdentifier })
       />
       <label v-else class="field"
         >{{ t('ui.password') }}
-        <div
-          class="u403-pw-wrap"
-          :class="{ 'is-shake': shaking, 'is-err': !!error }"
-          @animationend="shaking = false"
-        >
+        <div class="u403-pw-wrap" :class="{ 'is-shake': shaking }" @animationend="shaking = false">
           <input
             ref="passwordField"
             v-model="password"
+            name="password"
             :type="showPassword ? 'text' : 'password'"
             class="input pr-12"
             autocomplete="current-password"
@@ -252,6 +301,7 @@ defineExpose({ focusIdentifier })
           type="button"
           data-login-switch
           class="sr-only"
+          aria-hidden="true"
           tabindex="-1"
           @click="switchMethod"
         >
@@ -260,7 +310,7 @@ defineExpose({ focusIdentifier })
         <NuxtLink
           v-if="method === 'password'"
           :to="{ path: '/reset', query: preserve }"
-          class="ml-auto font-medium text-primary hover:underline"
+          class="ml-auto inline-flex min-h-10 items-center font-medium text-primary hover:underline sm:min-h-0"
           >{{ t('ui.forgot_password') }}</NuxtLink
         >
       </div>
@@ -277,7 +327,10 @@ defineExpose({ focusIdentifier })
 }
 .mode-tab {
   position: relative;
-  padding: 0 0 11px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0 8px;
   border: 0;
   background: none;
   font-size: 14px;
@@ -324,11 +377,11 @@ defineExpose({ focusIdentifier })
 }
 .u403-eye {
   position: absolute;
-  right: 7px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border: 0;
@@ -371,5 +424,16 @@ defineExpose({ focusIdentifier })
 .u403-eye[aria-pressed='true'] .lash {
   opacity: 0;
   transform: translateY(-3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .u403-pw-wrap.is-shake {
+    animation: none;
+  }
+  .mode-tab,
+  .u403-eye,
+  .u403-eye .lid,
+  .u403-eye .lash {
+    transition: none;
+  }
 }
 </style>

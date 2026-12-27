@@ -15,17 +15,30 @@ const avatarFile = ref<HTMLInputElement | null>(null)
 const committedAvatar = ref<string>()
 const refreshNeeded = ref(false)
 const uidCopied = ref('')
+const uidCopyFailed = ref(false)
+let uidCopyTimer: ReturnType<typeof setTimeout> | undefined
+
+onScopeDispose(() => {
+  if (uidCopyTimer) clearTimeout(uidCopyTimer)
+})
 
 /** 复制 12 位账号 UID */
 async function copyUID() {
   const uid = user.value?.uid
   if (!uid) return
+  if (uidCopyTimer) clearTimeout(uidCopyTimer)
   try {
     await navigator.clipboard.writeText(uid)
+    uidCopyFailed.value = false
     uidCopied.value = t('ui.copied')
   } catch {
+    uidCopyFailed.value = true
     uidCopied.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
+  uidCopyTimer = setTimeout(() => {
+    uidCopied.value = ''
+    uidCopyFailed.value = false
+  }, 3000)
 }
 
 /** 验证编辑器是否仍属于原始登录账号 */
@@ -250,18 +263,8 @@ async function rebase() {
     />
 
     <section class="panel mb-6 flex flex-wrap items-center gap-5 p-6">
-      <div class="relative shrink-0">
+      <div class="shrink-0">
         <AccountAvatar :src="avatarURL" :name="user?.display_name" class="h-20 w-20 text-2xl" />
-        <button
-          v-if="publicConfig?.avatar_upload_enabled"
-          type="button"
-          class="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full border border-base-300 bg-base-100 text-primary shadow-sm transition hover:bg-base-200"
-          :aria-label="t('ui.upload_avatar')"
-          :disabled="busy"
-          @click="avatarFile?.click()"
-        >
-          <AppIcon name="camera" :size="15" />
-        </button>
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -275,12 +278,17 @@ async function rebase() {
           <button
             v-if="user?.uid"
             type="button"
-            class="btn btn-outline btn-xs h-6 min-h-6 px-2 text-[11px]"
+            class="btn btn-outline min-h-9 px-2.5 text-xs sm:btn-xs sm:h-6 sm:min-h-6 sm:px-2"
             @click="copyUID"
           >
             {{ t('ui.copy') }}
           </button>
-          <span v-if="uidCopied" role="status" class="text-primary">{{ uidCopied }}</span>
+          <span
+            v-if="uidCopied"
+            role="status"
+            :class="uidCopyFailed ? 'text-error' : 'text-primary'"
+            >{{ uidCopied }}</span
+          >
           <span v-if="user?.created_at" aria-hidden="true">·</span>
           <span v-if="user?.created_at">{{
             t('ui.joined') + ' ' + displayDate(user.created_at)
@@ -305,7 +313,7 @@ async function rebase() {
           />
           <button
             type="button"
-            class="btn btn-outline btn-sm"
+            class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
             :disabled="busy || !publicConfig?.avatar_upload_enabled"
             @click="avatarFile?.click()"
           >
@@ -314,7 +322,7 @@ async function rebase() {
           <button
             type="button"
             v-if="avatarURL"
-            class="btn btn-ghost btn-sm text-error"
+            class="btn btn-ghost min-h-10 text-error sm:btn-sm sm:min-h-0"
             :disabled="busy"
             @click="removeAvatar"
           >
@@ -350,6 +358,8 @@ async function rebase() {
               class="input mono"
               maxlength="128"
               pattern="[A-Za-z_][A-Za-z0-9_]{0,127}"
+              spellcheck="false"
+              translate="no"
             /><small>{{
               t('ui.optional_starts_with_a_letter_or_underscore_and_contains_only')
             }}</small></label

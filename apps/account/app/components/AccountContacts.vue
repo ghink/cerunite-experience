@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** 标识用于验证联系方式的投递渠道 */
 type Channel = 'email' | 'sms'
+/** 允许外层按所在页面的标题层级指定卡片标题元素 */
+withDefaults(defineProps<{ heading?: 'h2' | 'h3' }>(), { heading: 'h2' })
 const { t } = useLocale()
 const { user } = useAccount()
 const { data: config } = usePublicConfig()
@@ -101,7 +103,7 @@ async function saveContact() {
   <section id="contacts" class="panel scroll-mt-20 overflow-hidden">
     <div class="panel-head">
       <div>
-        <h2 class="section-title">{{ t('ui.contacts') }}</h2>
+        <component :is="heading" class="section-title">{{ t('ui.contacts') }}</component>
         <p class="muted mt-1 text-xs">{{ t('ui.contact_intro') }}</p>
       </div>
     </div>
@@ -130,7 +132,7 @@ async function saveContact() {
         <button
           v-if="available(kind)"
           type="button"
-          class="btn btn-outline btn-sm"
+          class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
           :aria-controls="formID"
           :aria-expanded="channel === kind"
           :disabled="busy"
@@ -149,14 +151,16 @@ async function saveContact() {
         class="space-y-4 border-t border-base-300 bg-base-200/40 p-6"
         @submit.prevent="saveContact"
       >
-        <h3 class="text-sm font-semibold">{{ actionLabel(channel) }}</h3>
+        <h4 class="text-sm font-semibold">{{ actionLabel(channel) }}</h4>
         <label v-if="channel === 'email'" class="field sm:max-w-md"
           >{{ t('ui.email_address') }}
           <input
             v-model.trim="identifier"
+            name="contact_email"
             class="input"
             type="email"
             autocomplete="email"
+            spellcheck="false"
             maxlength="254"
             required
           />
@@ -187,13 +191,18 @@ async function saveContact() {
         <div class="flex flex-wrap gap-2.5">
           <button
             type="submit"
-            class="btn btn-primary btn-sm"
+            class="btn btn-primary min-h-10 sm:btn-sm sm:min-h-0"
             :disabled="busy || !challenge || !code"
             :aria-describedby="`${formID}-consequence`"
           >
             {{ t('ui.verify_and_update') }}
           </button>
-          <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="edit()">
+          <button
+            type="button"
+            class="btn btn-ghost min-h-10 sm:btn-sm sm:min-h-0"
+            :disabled="busy"
+            @click="edit()"
+          >
             {{ t('ui.cancel') }}
           </button>
         </div>

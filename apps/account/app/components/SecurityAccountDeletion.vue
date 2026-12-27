@@ -81,7 +81,7 @@ async function withdrawDeletion() {
       <div class="mt-4 flex flex-wrap gap-2.5">
         <button
           type="button"
-          class="btn btn-outline btn-sm"
+          class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
           :disabled="busy"
           @click="withdrawDeletion"
         >
@@ -89,7 +89,7 @@ async function withdrawDeletion() {
         </button>
         <button
           type="button"
-          class="btn btn-ghost btn-sm"
+          class="btn btn-ghost min-h-10 sm:btn-sm sm:min-h-0"
           :disabled="busy"
           @click="run(loadDeletion)"
         >
@@ -118,8 +118,11 @@ async function withdrawDeletion() {
           >{{ t('ui.enter_your_uid_to_confirm')
           }}<input
             v-model.trim="deleteUID"
+            name="confirm_uid"
             class="input mono"
             :placeholder="user?.uid"
+            spellcheck="false"
+            translate="no"
             required
             maxlength="12" /></label
         ><button

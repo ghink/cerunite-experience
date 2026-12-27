@@ -64,7 +64,7 @@ const recovery = useRecoveryCodes()
         <div class="space-y-4">
           <SecurityTwoStep :recovery="recovery" :request="pendingAuthorisation.request.value" />
           <RecoveryCodeRegeneration v-if="user?.totp_enabled" :recovery="recovery" />
-          <AccountContacts v-if="user" :key="user.uid" />
+          <AccountContacts v-if="user" :key="user.uid" heading="h3" />
         </div>
       </section>
 

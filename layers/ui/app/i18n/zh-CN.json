@@ -1364,5 +1364,9 @@
   "ui.password_not_set": "未设置",
   "ui.one_time_secret_unsaved_warning": "尚未复制或下载此凭据，关闭后将无法再次查看。",
   "ui.discard_and_close": "仍要关闭",
-  "ui.total_tokens_count": "共 {0} 个"
+  "ui.total_tokens_count": "共 {0} 个",
+  "ui.password_strength_weak": "密码强度：弱",
+  "ui.password_strength_fair": "密码强度：一般",
+  "ui.password_strength_good": "密码强度：良好",
+  "ui.password_strength_strong": "密码强度：强"
 }
