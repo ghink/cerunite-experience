@@ -14,16 +14,16 @@ const { t } = useLocale()
 <template>
   <div
     v-if="loading || interaction || error"
-    class="mb-6 rounded-xl border border-base-300 p-4"
+    class="mb-5 rounded-2xl border border-base-300 bg-base-200/70 p-4"
     :aria-busy="loading"
   >
     <p v-if="loading" class="muted text-xs" role="status">{{ t('ui.loading_applications') }}</p>
     <div v-else-if="expired" role="alert">
-      <p class="text-sm font-medium">{{ t('ui.the_application_sign_in_request_has_expired') }}</p>
-      <p class="muted mt-2 text-xs leading-relaxed">
+      <p class="text-sm font-semibold">{{ t('ui.the_application_sign_in_request_has_expired') }}</p>
+      <p class="muted mt-1.5 text-xs leading-relaxed">
         {{ t('ui.return_to_the_application_and_start_signing_in_again_or') }}
       </p>
-      <button type="button" class="btn btn-outline btn-sm mt-4" @click="emit('leave')">
+      <button type="button" class="btn btn-outline btn-sm mt-3.5" @click="emit('leave')">
         {{ t('ui.sign_in_to_the_account_centre') }}
       </button>
     </div>
@@ -35,12 +35,16 @@ const { t } = useLocale()
         {{ t('ui.reload') }}
       </button>
     </div>
-    <template v-else-if="interaction"
-      ><p class="muted mb-3 text-xs">{{ t('ui.continue_after_signing_in') }}</p>
+    <template v-else-if="interaction">
+      <p class="muted mb-2.5 flex items-center gap-2 text-xs">
+        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden="true" />
+        {{ t('ui.continue_after_signing_in') }}
+      </p>
       <ApplicationIdentity
         :name="interaction.client.name"
         :name-i18n="interaction.client.name_i18n"
         :branding="interaction.client.branding"
-    /></template>
+      />
+    </template>
   </div>
 </template>

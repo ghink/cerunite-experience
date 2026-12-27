@@ -50,7 +50,8 @@ watch(logo, () => {
   border-radius: 13px;
 }
 .brand-mark.light {
-  background: #ffffff17;
-  border: 1px solid #ffffff24;
+  background: #ffffff1c;
+  border: 1px solid #ffffff2e;
+  color: #ffffff;
 }
 </style>

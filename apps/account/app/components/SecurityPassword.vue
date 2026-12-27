@@ -102,78 +102,98 @@ async function changePassword() {
 }
 </script>
 <template>
-  <section class="panel p-6 sm:p-7" aria-labelledby="security-password-title">
-    <div class="mb-6 flex items-start gap-4">
-      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
-        ><AppIcon name="lock" :size="22"
-      /></span>
-      <div>
-        <h2 id="security-password-title" class="section-title">{{ t('ui.sign_in_password') }}</h2>
-        <p class="muted mt-2 text-xs">
-          {{
-            hasPassword
-              ? t('ui.use_a_unique_sufficiently_long_password_to_protect_your_account')
-              : t('ui.this_account_has_no_password_yet_once_set_you_can')
-          }}
-        </p>
-      </div>
-    </div>
-    <form class="field-grid grid gap-5 sm:grid-cols-3" @submit.prevent="changePassword">
-      <label v-if="hasPassword" class="field"
-        >{{ t('ui.current_password')
-        }}<input
-          ref="currentInput"
-          v-model="currentPassword"
-          type="password"
-          class="input"
-          autocomplete="current-password"
-          :aria-invalid="invalid === 'current_password' || undefined"
-          :aria-describedby="invalid === 'current_password' ? feedbackID : undefined"
-          required /></label
-      ><label class="field"
-        >{{ t('ui.new_password')
-        }}<input
-          ref="passwordInput"
-          v-model="password"
-          v-password-validity="lengthError"
-          type="password"
-          class="input"
-          autocomplete="new-password"
-          :aria-invalid="invalid === 'password' || undefined"
-          :aria-describedby="invalid === 'password' ? feedbackID : undefined"
-          :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
-          required
-        /><small v-if="lengthError">{{ lengthError }}</small></label
-      ><label class="field"
-        >{{ t('ui.confirm_new_password')
-        }}<input
-          ref="confirmInput"
-          v-model="confirmPassword"
-          type="password"
-          class="input"
-          autocomplete="new-password"
-          :aria-invalid="invalid === 'confirmation' || undefined"
-          :aria-describedby="invalid === 'confirmation' ? feedbackID : undefined"
-          required
-      /></label>
-      <div class="space-y-3 sm:col-span-3">
-        <FormFeedback :id="feedbackID" :error="error" />
-        <p id="security-password-consequence" class="text-xs leading-relaxed text-warning">
-          {{
-            hasPassword
-              ? t('ui.updating_your_password_signs_out_every_device_including_this_one')
-              : t('ui.setting_a_password_signs_out_every_device_including_this_one')
-          }}
-        </p>
-        <button
-          type="submit"
-          class="btn btn-outline border-base-300 text-primary"
-          :disabled="busy"
-          aria-describedby="security-password-consequence"
-        >
+  <section class="panel overflow-hidden" aria-labelledby="security-password-title">
+    <details class="group">
+      <summary
+        class="flex cursor-pointer list-none flex-wrap items-center gap-4 px-6 py-5 transition hover:bg-base-200/40"
+      >
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
+          ><AppIcon name="lock" :size="20"
+        /></span>
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h3 id="security-password-title" class="section-title">
+              {{ t('ui.sign_in_password') }}
+            </h3>
+            <span class="pill" :class="!hasPassword && 'pill-off'">
+              {{ hasPassword ? t('ui.password_is_set') : t('ui.password_not_set') }}
+            </span>
+          </div>
+          <p class="muted mt-1 text-xs">
+            {{
+              hasPassword
+                ? t('ui.use_a_unique_sufficiently_long_password_to_protect_your_account')
+                : t('ui.this_account_has_no_password_yet_once_set_you_can')
+            }}
+          </p>
+        </div>
+        <span class="btn btn-outline btn-sm pointer-events-none">
           {{ hasPassword ? t('ui.update_password') : t('ui.set_password') }}
-        </button>
-      </div>
-    </form>
+        </span>
+      </summary>
+      <form
+        class="field-grid grid gap-5 border-t border-base-300 bg-base-200/35 p-6 sm:grid-cols-3"
+        @submit.prevent="changePassword"
+      >
+        <label v-if="hasPassword" class="field"
+          >{{ t('ui.current_password')
+          }}<input
+            ref="currentInput"
+            v-model="currentPassword"
+            type="password"
+            class="input"
+            autocomplete="current-password"
+            :aria-invalid="invalid === 'current_password' || undefined"
+            :aria-describedby="invalid === 'current_password' ? feedbackID : undefined"
+            required /></label
+        ><label class="field"
+          >{{ t('ui.new_password')
+          }}<input
+            ref="passwordInput"
+            v-model="password"
+            v-password-validity="lengthError"
+            type="password"
+            class="input"
+            autocomplete="new-password"
+            :aria-invalid="invalid === 'password' || undefined"
+            :aria-describedby="invalid === 'password' ? feedbackID : undefined"
+            :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
+            required
+          /><PasswordStrengthMeter :password="password" :min-length="minLength" /><small
+            v-if="lengthError"
+            >{{ lengthError }}</small
+          ></label
+        ><label class="field"
+          >{{ t('ui.confirm_new_password')
+          }}<input
+            ref="confirmInput"
+            v-model="confirmPassword"
+            type="password"
+            class="input"
+            autocomplete="new-password"
+            :aria-invalid="invalid === 'confirmation' || undefined"
+            :aria-describedby="invalid === 'confirmation' ? feedbackID : undefined"
+            required
+        /></label>
+        <div class="space-y-3 sm:col-span-3">
+          <FormFeedback :id="feedbackID" :error="error" />
+          <p id="security-password-consequence" class="text-xs leading-relaxed text-warning">
+            {{
+              hasPassword
+                ? t('ui.updating_your_password_signs_out_every_device_including_this_one')
+                : t('ui.setting_a_password_signs_out_every_device_including_this_one')
+            }}
+          </p>
+          <button
+            type="submit"
+            class="btn btn-primary btn-sm"
+            :disabled="busy"
+            aria-describedby="security-password-consequence"
+          >
+            {{ hasPassword ? t('ui.update_password') : t('ui.set_password') }}
+          </button>
+        </div>
+      </form>
+    </details>
   </section>
 </template>

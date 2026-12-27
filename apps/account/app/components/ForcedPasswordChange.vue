@@ -9,8 +9,9 @@ const emit = defineEmits<{ restart: [] }>()
 const { t } = useLocale()
 const sdk = useCeruniteAPI('account')
 const { busy, working, error, run } = useAuthenticationStep()
+const showPassword = ref(false)
 const password = ref('')
-const { lengthError, vPasswordValidity } = usePasswordPolicy(password)
+const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
 const confirmation = ref('')
 
 // 将本次操作绑定到当前表单或路由，输入目标改变后旧请求自动失效
@@ -45,25 +46,38 @@ async function submit() {
 </script>
 <template>
   <form class="space-y-5" @submit.prevent="submit">
-    <p class="rounded-xl bg-warning-soft p-4 text-sm text-warning">
+    <p class="rounded-xl border border-warning/35 bg-warning-soft p-4 text-sm text-warning">
       {{ t('ui.your_password_needs_updating_set_a_new_password_to_continue') }}
     </p>
     <label class="field"
-      >{{ t('ui.new_password')
-      }}<input
-        v-model="password"
-        v-password-validity="lengthError"
-        class="input"
-        type="password"
-        autocomplete="new-password"
-        required
-      /><small v-if="lengthError">{{ lengthError }}</small></label
+      >{{ t('ui.new_password') }}
+      <div class="relative">
+        <input
+          v-model="password"
+          v-password-validity="lengthError"
+          class="input pr-12"
+          :type="showPassword ? 'text' : 'password'"
+          autocomplete="new-password"
+          required
+        />
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
+          :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
+          :aria-pressed="showPassword"
+          @click="showPassword = !showPassword"
+        >
+          <AppIcon :name="showPassword ? 'eye-off' : 'eye'" :size="16" />
+        </button>
+      </div>
+      <PasswordStrengthMeter :password="password" :min-length="minLength" />
+      <small v-if="lengthError">{{ lengthError }}</small></label
     ><label class="field"
       >{{ t('ui.confirm_new_password')
       }}<input
         v-model="confirmation"
         class="input"
-        type="password"
+        :type="showPassword ? 'text' : 'password'"
         autocomplete="new-password"
         required /></label
     ><FormFeedback :error="error" /><StepSubmit
@@ -72,7 +86,7 @@ async function submit() {
       :disabled="busy"
     /><button
       type="button"
-      class="block w-full text-center text-xs text-primary"
+      class="block w-full text-center text-xs font-medium text-primary hover:underline"
       :disabled="busy"
       @click="restart"
     >

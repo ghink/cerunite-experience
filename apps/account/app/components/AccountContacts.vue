@@ -98,20 +98,34 @@ async function saveContact() {
 </script>
 
 <template>
-  <section id="contacts" class="panel scroll-mt-6 space-y-4 p-6">
-    <h2 class="section-title">{{ t('ui.contacts') }}</h2>
-    <p class="muted text-sm">{{ t('ui.contact_intro') }}</p>
+  <section id="contacts" class="panel scroll-mt-20 overflow-hidden">
+    <div class="panel-head">
+      <div>
+        <h2 class="section-title">{{ t('ui.contacts') }}</h2>
+        <p class="muted mt-1 text-xs">{{ t('ui.contact_intro') }}</p>
+      </div>
+    </div>
     <dl class="divide-y divide-base-300">
       <div
         v-for="kind in channels"
         :key="kind"
-        class="flex flex-wrap items-center justify-between gap-3 py-3"
+        class="flex flex-wrap items-center justify-between gap-3 px-6 py-4"
       >
-        <div class="min-w-0">
-          <dt class="font-semibold">
-            {{ kind === 'email' ? t('ui.email_address') : t('ui.phone_number') }}
-          </dt>
-          <dd class="muted break-all text-sm">{{ current(kind) || t('ui.not_linked_yet') }}</dd>
+        <div class="flex min-w-0 items-center gap-3.5">
+          <span
+            class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
+            aria-hidden="true"
+          >
+            <AppIcon :name="kind === 'email' ? 'mail' : 'phone'" :size="18" />
+          </span>
+          <div class="min-w-0">
+            <dt class="text-sm font-semibold">
+              {{ kind === 'email' ? t('ui.email_address') : t('ui.phone_number') }}
+            </dt>
+            <dd class="muted break-all text-xs sm:text-sm" translate="no">
+              {{ current(kind) || t('ui.not_linked_yet') }}
+            </dd>
+          </div>
         </div>
         <button
           v-if="available(kind)"
@@ -132,11 +146,11 @@ async function saveContact() {
     <div :id="formID">
       <form
         v-if="channel"
-        class="space-y-4 border-t border-base-300 pt-4"
+        class="space-y-4 border-t border-base-300 bg-base-200/40 p-6"
         @submit.prevent="saveContact"
       >
-        <h3 class="font-semibold">{{ actionLabel(channel) }}</h3>
-        <label v-if="channel === 'email'" class="field"
+        <h3 class="text-sm font-semibold">{{ actionLabel(channel) }}</h3>
+        <label v-if="channel === 'email'" class="field sm:max-w-md"
           >{{ t('ui.email_address') }}
           <input
             v-model.trim="identifier"
@@ -147,36 +161,39 @@ async function saveContact() {
             required
           />
         </label>
-        <IdentifierInput
-          v-else
-          v-model="identifier"
-          :label="t('ui.phone_number')"
-          autocomplete="tel"
-          placeholder="+86"
-        />
-        <ContactCodeField
-          ref="codeField"
-          v-model="code"
-          :requested="!!challenge"
-          :cooldown="resend.remaining.value"
-          :notice="contactNotice"
-          :disabled="busy || !canSend"
-          @send="sendContact"
-        />
+        <div v-else class="sm:max-w-md">
+          <IdentifierInput
+            v-model="identifier"
+            :label="t('ui.phone_number')"
+            autocomplete="tel"
+            placeholder="+86"
+          />
+        </div>
+        <div class="sm:max-w-md">
+          <ContactCodeField
+            ref="codeField"
+            v-model="code"
+            :requested="!!challenge"
+            :cooldown="resend.remaining.value"
+            :notice="contactNotice"
+            :disabled="busy || !canSend"
+            @send="sendContact"
+          />
+        </div>
         <FormFeedback inline :error="error" />
         <p :id="`${formID}-consequence`" class="text-xs leading-relaxed text-warning">
           {{ t('ui.updating_your_contact_signs_out_every_device_including_this_one') }}
         </p>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2.5">
           <button
             type="submit"
-            class="btn btn-primary"
+            class="btn btn-primary btn-sm"
             :disabled="busy || !challenge || !code"
             :aria-describedby="`${formID}-consequence`"
           >
             {{ t('ui.verify_and_update') }}
           </button>
-          <button type="button" class="btn btn-ghost" :disabled="busy" @click="edit()">
+          <button type="button" class="btn btn-ghost btn-sm" :disabled="busy" @click="edit()">
             {{ t('ui.cancel') }}
           </button>
         </div>

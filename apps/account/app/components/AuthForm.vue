@@ -125,7 +125,7 @@ async function completeReset() {
 }
 </script>
 <template>
-  <div>
+  <div class="ux">
     <ApplicationLoginContext
       :interaction="application.interaction.value"
       :loading="application.loading.value"
@@ -134,25 +134,10 @@ async function completeReset() {
       @retry="application.load"
       @leave="leaveApplication"
     />
-    <div v-if="denialAddress || deviceRequest" class="mb-6 text-center text-sm">
-      <a
-        v-if="denialAddress"
-        :href="denialAddress"
-        class="link text-primary"
-        referrerpolicy="no-referrer"
-      >
-        {{ t('ui.cancel_and_return_to_0', { 0: applicationName || t('ui.application') }) }}
-      </a>
-      <NuxtLink
-        v-else
-        :to="{ path: '/device', query: authorisationQuery(deviceRequest, route.query.ui_locales) }"
-        class="link text-primary"
-      >
-        {{ t('ui.back_to_the_device_request') }}
-      </NuxtLink>
-    </div>
-    <h1 class="text-center text-2xl font-semibold tracking-tight">{{ title }}</h1>
-    <p v-if="!completion" class="muted mb-8 mt-3 text-center text-sm leading-relaxed">
+    <h1 class="text-[28px] font-bold leading-tight tracking-[-0.03em] text-base-content">
+      {{ title }}
+    </h1>
+    <p v-if="!completion" class="muted mb-6 mt-2 text-sm leading-relaxed">
       {{ description }}
     </p>
     <CaptchaCheck
@@ -183,9 +168,9 @@ async function completeReset() {
       :complete="complete"
       @restart="flow.restart"
     />
-    <div v-else-if="registrationClosed" class="panel p-6 text-sm">
-      {{ t('ui.self_service_registration_is_currently_closed')
-      }}<NuxtLink :to="{ path: '/login', query: preserve }" class="link text-primary">{{
+    <div v-else-if="registrationClosed" class="panel p-6 text-sm leading-relaxed">
+      {{ t('ui.self_service_registration_is_currently_closed') }}
+      <NuxtLink :to="{ path: '/login', query: preserve }" class="link ml-1 text-primary">{{
         t('ui.back_to_sign_in')
       }}</NuxtLink>
     </div>
@@ -231,42 +216,59 @@ async function completeReset() {
         />
         <PasskeyLogin v-if="mode === 'login'" :complete="complete" />
       </template>
-      <p
-        v-if="publicConfig?.terms_url || publicConfig?.privacy_url"
-        class="muted mt-6 text-center text-xs"
-      >
+      <p v-if="publicConfig?.terms_url || publicConfig?.privacy_url" class="muted mt-5 text-xs">
         {{ t('ui.please_read')
         }}<a
           v-if="publicConfig.terms_url"
           :href="publicConfig.terms_url"
           target="_blank"
           rel="noopener noreferrer"
-          class="ml-2 text-primary"
+          class="ml-2 text-primary hover:underline"
           >{{ t('ui.terms_of_service') }}</a
         ><a
           v-if="publicConfig.privacy_url"
           :href="publicConfig.privacy_url"
           target="_blank"
           rel="noopener noreferrer"
-          class="ml-2 text-primary"
+          class="ml-2 text-primary hover:underline"
           >{{ t('ui.privacy_policy') }}</a
         >
       </p>
-      <p class="muted mt-8 text-center text-xs">
-        <template v-if="mode === 'login' && publicConfig?.registration"
-          >{{ t('ui.no_account_yet')
-          }}<NuxtLink
-            :to="{ path: '/register', query: preserve }"
-            class="ml-1 font-medium text-primary hover:underline"
-            >{{ t('ui.register_now') }}</NuxtLink
-          ></template
-        ><NuxtLink
-          v-else-if="mode !== 'login'"
-          :to="{ path: '/login', query: preserve }"
-          class="text-primary hover:underline"
-          >{{ t('ui.already_have_an_account_sign_in') }}</NuxtLink
+      <div class="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="muted">
+          <template v-if="mode === 'login' && publicConfig?.registration"
+            >{{ t('ui.no_account_yet')
+            }}<NuxtLink
+              :to="{ path: '/register', query: preserve }"
+              class="ml-1 font-semibold text-primary hover:underline"
+              >{{ t('ui.register_now') }}</NuxtLink
+            ></template
+          ><NuxtLink
+            v-else-if="mode !== 'login'"
+            :to="{ path: '/login', query: preserve }"
+            class="font-semibold text-primary hover:underline"
+            >{{ t('ui.already_have_an_account_sign_in') }}</NuxtLink
+          >
+        </div>
+        <a
+          v-if="denialAddress"
+          :href="denialAddress"
+          class="muted hover:text-base-content hover:underline"
+          referrerpolicy="no-referrer"
         >
-      </p>
+          {{ t('ui.cancel_and_return_to_0', { 0: applicationName || t('ui.application') }) }}
+        </a>
+        <NuxtLink
+          v-else-if="deviceRequest"
+          :to="{
+            path: '/device',
+            query: authorisationQuery(deviceRequest, route.query.ui_locales),
+          }"
+          class="muted hover:text-base-content hover:underline"
+        >
+          {{ t('ui.back_to_the_device_request') }}
+        </NuxtLink>
+      </div>
     </template>
   </div>
 </template>

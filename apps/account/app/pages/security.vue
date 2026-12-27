@@ -45,13 +45,35 @@ const recovery = useRecoveryCodes()
         {{ t('ui.reload') }}
       </button>
     </section>
-    <div class="space-y-6">
-      <AccountContacts v-if="user" :key="user.uid" />
-      <SecurityPasskeys />
-      <SecurityTwoStep :recovery="recovery" :request="pendingAuthorisation.request.value" />
-      <RecoveryCodeRegeneration v-if="user?.totp_enabled" :recovery="recovery" />
-      <SecurityPassword :request="pendingAuthorisation.request.value" />
-      <SecurityAccountDeletion />
+
+    <div class="space-y-8">
+      <section class="space-y-4" aria-labelledby="security-group-signin-heading">
+        <h2 id="security-group-signin-heading" class="eyebrow px-1">
+          {{ t('ui.security_group_sign_in') }}
+        </h2>
+        <div class="space-y-4">
+          <SecurityPasskeys />
+          <SecurityPassword :request="pendingAuthorisation.request.value" />
+        </div>
+      </section>
+
+      <section class="space-y-4" aria-labelledby="security-group-recovery-heading">
+        <h2 id="security-group-recovery-heading" class="eyebrow px-1">
+          {{ t('ui.security_group_two_step_recovery') }}
+        </h2>
+        <div class="space-y-4">
+          <SecurityTwoStep :recovery="recovery" :request="pendingAuthorisation.request.value" />
+          <RecoveryCodeRegeneration v-if="user?.totp_enabled" :recovery="recovery" />
+          <AccountContacts v-if="user" :key="user.uid" />
+        </div>
+      </section>
+
+      <section class="space-y-4" aria-labelledby="security-group-danger-heading">
+        <h2 id="security-group-danger-heading" class="eyebrow px-1 text-error">
+          {{ t('ui.security_group_danger') }}
+        </h2>
+        <SecurityAccountDeletion />
+      </section>
     </div>
   </div>
 </template>

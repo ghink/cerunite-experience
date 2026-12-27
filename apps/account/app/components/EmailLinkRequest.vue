@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #064 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#064 -->
 <script setup lang="ts">
 import type { CaptchaProof } from '@cerunite/sdk/api'
 /** 接收输入的联系人信息、链接的用途以及页面的人工验证结果 */
@@ -15,6 +16,7 @@ const { busy, working, error, run } = useAuthenticationStep()
 const resend = useResendCooldown()
 const wait = resend.remaining
 const sent = ref(false)
+const ringProgress = computed(() => (wait.value > 0 ? Math.max(0, 1 - wait.value / 60) : 1))
 
 // 将本次操作绑定到当前表单或路由，输入目标改变后旧请求自动失效
 const guard = useAttemptGuard(
@@ -78,17 +80,88 @@ async function send() {
 }
 </script>
 <template>
-  <div>
+  <div class="ux u064-inline mt-3">
+    <div v-if="sent" class="u064-card mb-3 rounded-2xl border border-base-300 bg-base-200 p-4">
+      <div class="flex items-start gap-3.5">
+        <span class="u064-env-icon" aria-hidden="true">
+          <AppIcon name="mail" :size="20" />
+          <span class="u064-env-check">
+            <AppIcon name="check" :size="11" />
+          </span>
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-semibold text-base-content" translate="no">{{ identifier }}</p>
+          <DeliveryNotice :message="notice" />
+        </div>
+      </div>
+    </div>
     <button
       type="button"
-      class="btn btn-ghost mt-3 w-full text-sm"
+      class="btn btn-ghost w-full gap-2 text-sm tabular-nums"
       :disabled="busy"
       :aria-disabled="wait > 0 ? true : undefined"
       @click="send"
     >
-      <span v-if="working" class="loading loading-spinner loading-xs" />{{ label }}
+      <span v-if="working" class="loading loading-spinner loading-xs" />
+      <svg
+        v-else-if="wait > 0"
+        class="u064-ring"
+        viewBox="0 0 20 20"
+        aria-hidden="true"
+        :style="{ '--p': ringProgress }"
+      >
+        <circle class="t" cx="10" cy="10" r="8" />
+        <circle class="p" cx="10" cy="10" r="8" pathLength="100" />
+      </svg>
+      <AppIcon v-else name="mail" :size="16" />
+      <span>{{ label }}</span>
     </button>
-    <DeliveryNotice :message="notice" />
+    <DeliveryNotice v-if="!sent" :message="notice" />
     <FormFeedback :error="error" class="mt-3" />
   </div>
 </template>
+<style scoped>
+.u064-env-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--ui-selection);
+  color: var(--color-primary);
+}
+.u064-env-check {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--color-success);
+  color: var(--color-success-content);
+  box-shadow: 0 0 0 2px var(--color-base-200);
+}
+.u064-ring {
+  width: 18px;
+  height: 18px;
+  transform: rotate(-90deg);
+}
+.u064-ring circle {
+  fill: none;
+  stroke-width: 2.4;
+}
+.u064-ring .t {
+  stroke: var(--color-base-300);
+}
+.u064-ring .p {
+  stroke: var(--color-primary);
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--p, 0) * 100);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.35s linear;
+}
+</style>

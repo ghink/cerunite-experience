@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #008 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#008 -->
 <script setup lang="ts">
 const { t } = useLocale()
 /** 接收一次显示的秘密信息，包含展示该信息的文本以及可选的下载名称 */
@@ -16,12 +17,16 @@ const emit = defineEmits<{ acknowledged: [] }>()
 const reveal = ref(props.lines)
 const outcome = ref('')
 const failed = ref(false)
+const copiedGlow = ref(false)
 const panel = ref<HTMLElement>()
 let copyAttempt = 0
+let glowTimer: ReturnType<typeof setTimeout> | undefined
 
 /** 再次隐藏被替换的秘密，并撤销前一次的结果 */
 function conceal() {
   copyAttempt++
+  if (glowTimer) clearTimeout(glowTimer)
+  copiedGlow.value = false
   reveal.value = props.lines
   outcome.value = ''
   failed.value = false
@@ -36,7 +41,10 @@ function focusPanel() {
 watch(() => props.value, conceal, { flush: 'sync' })
 watch(() => props.value, focusPanel, { flush: 'post' })
 onMounted(focusPanel)
-onScopeDispose(() => copyAttempt++)
+onScopeDispose(() => {
+  copyAttempt++
+  if (glowTimer) clearTimeout(glowTimer)
+})
 
 /** 复制秘密信息，并在控制项旁边显示结果 */
 async function copy() {
@@ -54,6 +62,15 @@ async function copy() {
   outcome.value = copied
     ? t('ui.copied_store_it_somewhere_safe_now')
     : t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
+  if (copied) {
+    if (glowTimer) clearTimeout(glowTimer)
+    copiedGlow.value = true
+    glowTimer = setTimeout(() => {
+      copiedGlow.value = false
+    }, 1800)
+  } else {
+    copiedGlow.value = false
+  }
 }
 
 /** 将秘密信息保存为本地文本文件 */
@@ -72,25 +89,42 @@ function download() {
   <section
     v-if="value"
     ref="panel"
-    class="one-time-secret mb-6 space-y-4 rounded-xl border border-warning/40 bg-warning-soft p-5"
+    class="one-time-secret ux u008-wrap mb-6 space-y-4 rounded-2xl border border-warning/40 bg-warning-soft p-5 sm:p-6"
+    :class="{ 'is-copied': copiedGlow }"
     :aria-label="title"
     tabindex="-1"
   >
-    <h2 class="section-title">{{ title }}</h2>
-    <p class="text-sm leading-relaxed">{{ hint }}</p>
-    <pre v-if="lines && reveal" class="mono whitespace-pre-wrap">{{ value }}</pre>
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h2 class="section-title">{{ title }}</h2>
+        <p class="mt-1.5 text-sm leading-relaxed">{{ hint }}</p>
+      </div>
+      <span class="pill pill-warn shrink-0">{{ t('ui.shown_only_once') }}</span>
+    </div>
+    <div
+      v-if="lines && reveal"
+      class="u008-surface rounded-xl border border-base-300 bg-base-100 p-4"
+    >
+      <pre class="mono u008-code whitespace-pre-wrap text-sm leading-7" translate="no">{{
+        value
+      }}</pre>
+    </div>
     <label v-if="!lines" class="field"
-      >{{ label
-      }}<input
-        :value="value"
-        :type="reveal ? 'text' : 'password'"
-        class="input mono bg-base-100"
-        readonly
-        autocomplete="off"
-        spellcheck="false"
-    /></label>
+      >{{ label }}
+      <div class="u008-box">
+        <input
+          :value="value"
+          :type="reveal ? 'text' : 'password'"
+          class="input mono u008-input bg-base-100"
+          readonly
+          autocomplete="off"
+          spellcheck="false"
+          translate="no"
+        />
+      </div>
+    </label>
     <slot />
-    <div class="flex flex-wrap gap-3">
+    <div class="flex flex-wrap items-center gap-2.5">
       <button
         type="button"
         class="btn btn-outline btn-sm bg-base-100"
@@ -99,7 +133,18 @@ function download() {
       >
         {{ reveal ? t('ui.hide_2') : t('ui.show') }}
       </button>
-      <button type="button" class="btn btn-primary btn-sm" @click="copy">{{ t('ui.copy') }}</button>
+      <button type="button" class="btn btn-primary btn-sm u008-copy-btn" @click="copy">
+        <span class="u008-ic" aria-hidden="true">
+          <svg class="u008-cp" viewBox="0 0 24 24">
+            <rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />
+            <path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2" />
+          </svg>
+          <svg class="u008-ok" viewBox="0 0 24 24">
+            <path d="M5.5 12.5l4.2 4.2L18.5 8" />
+          </svg>
+        </span>
+        <span>{{ copiedGlow ? t('ui.copied') : t('ui.copy') }}</span>
+      </button>
       <button
         v-if="filename || downloadAction"
         type="button"
@@ -108,10 +153,89 @@ function download() {
       >
         {{ downloadLabel || t('ui.download') }}
       </button>
-      <button type="button" class="btn btn-ghost btn-sm" @click="emit('acknowledged')">
+      <button type="button" class="btn btn-ghost btn-sm ml-auto" @click="emit('acknowledged')">
         {{ t('ui.saved_close') }}
       </button>
     </div>
-    <p class="text-xs" :class="failed ? 'text-error' : 'muted'" role="status">{{ outcome }}</p>
+    <p class="text-xs font-medium" :class="failed ? 'text-error' : 'muted'" role="status">
+      {{ outcome }}
+    </p>
   </section>
 </template>
+<style scoped>
+.u008-box,
+.u008-surface {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  transition: box-shadow 0.45s var(--ux-ease);
+}
+.u008-box::after,
+.u008-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--ux-mint) 28%, transparent) 50%,
+    transparent 80%
+  );
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.u008-wrap.is-copied .u008-box::after,
+.u008-wrap.is-copied .u008-surface::after {
+  animation: u008-sweep 0.7s var(--ux-ease);
+}
+@keyframes u008-sweep {
+  to {
+    transform: translateX(110%);
+  }
+}
+.u008-wrap.is-copied .u008-box,
+.u008-wrap.is-copied .u008-surface {
+  box-shadow: 0 0 0 2px var(--ux-mint);
+}
+.u008-ic {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+}
+.u008-ic svg {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    opacity 0.25s var(--ux-ease),
+    transform 0.45s var(--ux-spring);
+}
+.u008-ok {
+  opacity: 0;
+  transform: scale(0.4) rotate(-30deg);
+}
+.u008-ok path {
+  stroke-width: 2.6;
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.38s var(--ux-ease) 0.1s;
+}
+.u008-wrap.is-copied .u008-cp {
+  opacity: 0;
+  transform: scale(0.4) rotate(30deg);
+}
+.u008-wrap.is-copied .u008-ok {
+  opacity: 1;
+  transform: none;
+}
+.u008-wrap.is-copied .u008-ok path {
+  stroke-dashoffset: 0;
+}
+</style>

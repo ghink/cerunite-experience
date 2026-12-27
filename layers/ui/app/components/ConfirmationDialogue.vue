@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #269 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#269 -->
 <script setup lang="ts">
 // cspell:ignore dialog
 const { t } = useLocale()
@@ -6,11 +7,33 @@ const modal = ref<Pick<HTMLDialogElement, 'open' | 'showModal' | 'close'> | null
 const decline = ref<HTMLButtonElement | null>(null)
 const phraseInput = ref<HTMLInputElement | null>(null)
 const entered = ref('')
+const shaking = ref(false)
 const ready = computed(() => !pending.value?.phrase || entered.value === pending.value.phrase)
+const matchedPrefix = computed(() => {
+  const target = pending.value?.phrase ?? ''
+  const value = entered.value
+  let count = 0
+  while (count < value.length && count < target.length && value[count] === target[count]) {
+    count++
+  }
+  return count
+})
+
+watch(entered, (value, previous) => {
+  const target = pending.value?.phrase
+  if (!target) return
+  if (value.length > previous.length && matchedPrefix.value < value.length) {
+    shaking.value = false
+    void nextTick(() => {
+      shaking.value = true
+    })
+  }
+})
 
 /** 打开或关闭当前决策的本地模态窗口，并将焦点置于安全控件上 */
 async function present(decision: typeof pending.value) {
   entered.value = ''
+  shaking.value = false
   if (!decision) {
     if (modal.value?.open) modal.value.close()
     return
@@ -42,21 +65,38 @@ function accept() {
     :dismiss="declineDecision"
     @close="answer(false)"
   >
-    <form v-if="pending" class="modal-box space-y-4" @submit.prevent="accept">
-      <h2 id="confirmation-title" class="section-title">{{ pending.title }}</h2>
-      <p id="confirmation-message" class="text-sm leading-relaxed">{{ pending.message }}</p>
-      <label v-if="pending.phrase" class="field"
-        >{{ pending.phraseLabel || t('ui.enter_the_following_text_to_confirm')
-        }}<input
-          ref="phraseInput"
-          v-model.trim="entered"
-          class="input mono"
-          autocomplete="off"
-          spellcheck="false"
-          :placeholder="pending.phrase"
-          required
-      /></label>
-      <div class="flex flex-wrap justify-end gap-3">
+    <form v-if="pending" class="modal-box ux u269-box space-y-4" @submit.prevent="accept">
+      <div class="flex items-center gap-2.5">
+        <span v-if="pending.danger" class="u269-badge" aria-hidden="true">!</span>
+        <h2 id="confirmation-title" class="section-title">{{ pending.title }}</h2>
+      </div>
+      <p id="confirmation-message" class="text-sm leading-relaxed text-muted">
+        {{ pending.message }}
+      </p>
+      <div v-if="pending.phrase" class="space-y-2.5">
+        <div class="u269-nm mono" aria-hidden="true" translate="no">
+          <span
+            v-for="(ch, index) in Array.from(pending.phrase)"
+            :key="index"
+            :class="{ 'is-ok': index < matchedPrefix }"
+            >{{ ch }}</span
+          >
+        </div>
+        <label class="field"
+          >{{ pending.phraseLabel || t('ui.enter_the_following_text_to_confirm')
+          }}<input
+            ref="phraseInput"
+            v-model.trim="entered"
+            class="input mono"
+            :class="{ 'u269-shake': shaking }"
+            autocomplete="off"
+            spellcheck="false"
+            :placeholder="pending.phrase"
+            required
+            @animationend="shaking = false"
+        /></label>
+      </div>
+      <div class="flex flex-wrap justify-end gap-3 pt-1">
         <button ref="decline" type="button" class="btn btn-ghost" @click="answer(false)">
           {{ t('ui.cancel') }}
         </button>
@@ -72,3 +112,46 @@ function accept() {
     </form>
   </AppDialogue>
 </template>
+<style scoped>
+.u269-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--ui-error-soft);
+  color: var(--color-error);
+  font-size: 14px;
+  font-weight: 800;
+}
+.u269-nm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--color-base-200);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ui-muted);
+  letter-spacing: 0.02em;
+}
+.u269-nm span {
+  transition: color 0.15s;
+}
+.u269-nm span.is-ok {
+  color: var(--color-error);
+}
+.u269-shake {
+  animation: u269-sh 0.35s;
+}
+@keyframes u269-sh {
+  25%,
+  75% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+</style>

@@ -15,6 +15,19 @@ const inventory = usePagedQuery({
 const { items, start: load } = inventory
 const name = ref(''),
   days = ref(30)
+const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
+const query = ref('')
+const createModal = ref<{ open: boolean; showModal: () => void; close: () => void } | null>(null)
+const activeCount = computed(() => items.value.filter((item) => item.usable).length)
+const filteredItems = computed(() => {
+  const keyword = query.value.trim().toLowerCase()
+  return items.value.filter((item) => {
+    if (statusFilter.value === 'active' && !item.usable) return false
+    if (statusFilter.value === 'inactive' && item.usable) return false
+    if (keyword && !item.name.toLowerCase().includes(keyword)) return false
+    return true
+  })
+})
 
 // 区分正在签发和已经返回但尚未确认保存的凭据，避免下一次操作覆盖明文
 const delivery = useOneTimeCredential()
@@ -24,6 +37,19 @@ const { secret: issued, pending: uncollected, clear: clearSecret } = delivery
 const canChange = () => !uncollected.value
 
 onMounted(load)
+
+/** 打开新建令牌弹窗 */
+function openCreate() {
+  if (uncollected.value) return
+  createModal.value?.showModal()
+}
+
+/** 关闭新建令牌弹窗 */
+function closeCreate() {
+  if (busy.value) return
+  createModal.value?.close()
+}
+
 /** 创建个人访问令牌以进行显式收集 */
 async function create() {
   // 创建响应是领取令牌明文的机会，交给一次性展示组件后再重新读取列表
@@ -37,6 +63,7 @@ async function create() {
     )
     if (!result) return
     name.value = ''
+    createModal.value?.close()
     await inventory.restart()
   })
 }
@@ -79,14 +106,27 @@ async function revoke(item: PersonalToken) {
 </script>
 <template>
   <div>
-    <PageHeading
-      eyebrow="PERSONAL ACCESS TOKENS"
-      :title="t('ui.personal_access_tokens')"
-      :description="t('ui.let_trusted_programs_view_your_profile_and_manage_devices_and')"
-    />
-    <p class="muted mb-5 text-sm leading-relaxed">
-      {{ t('ui.share_it_only_with_trusted_programs_it_cannot_change_your') }}
-    </p>
+    <header class="mb-7 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="eyebrow mb-2.5">PERSONAL ACCESS TOKENS</p>
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="page-title">{{ t('ui.personal_access_tokens') }}</h1>
+          <span class="pill-muted mono">{{ t('ui.active_tokens_quota', { 0: activeCount }) }}</span>
+        </div>
+        <p class="page-subtitle">
+          {{ t('ui.let_trusted_programs_view_your_profile_and_manage_devices_and') }}
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        :disabled="busy || uncollected"
+        @click="openCreate"
+      >
+        <AppIcon name="plus" :size="16" />
+        {{ t('ui.create_token') }}
+      </button>
+    </header>
 
     <FormFeedback :error="error" :success="success" class="mb-5" />
     <OneTimeSecret
@@ -96,89 +136,95 @@ async function revoke(item: PersonalToken) {
       :label="t('ui.new_token')"
       @acknowledged="clearSecret"
     />
-    <form class="field-grid panel mb-6 grid gap-4 p-6 sm:grid-cols-3" @submit.prevent="create">
-      <label class="field"
-        >{{ t('ui.token_name')
-        }}<input
-          v-model.trim="name"
-          class="input"
-          required
-          v-bind="codePointLimit(80)"
-          autocomplete="off"
-          :disabled="busy || uncollected"
-      /></label>
-      <label class="field"
-        >{{ t('ui.valid_for_days_1_90')
-        }}<input
-          v-model.number="days"
-          class="input"
-          type="number"
-          min="1"
-          max="90"
-          required
-          :disabled="busy || uncollected"
-      /></label>
-      <div class="field-action flex items-end">
-        <button type="submit" class="btn btn-primary h-12" :disabled="busy || uncollected">
-          {{ t('ui.create_token') }}
-        </button>
+
+    <section class="panel overflow-hidden">
+      <div
+        v-if="items.length"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-5 py-3.5"
+      >
+        <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('ui.filter_tokens')">
+          <button
+            v-for="tab in [
+              { id: 'all', label: t('ui.filter_all') },
+              { id: 'active', label: t('ui.active_2') },
+              { id: 'inactive', label: t('ui.inactive') },
+            ] as const"
+            :key="tab.id"
+            type="button"
+            class="btn btn-xs rounded-full px-3"
+            :class="statusFilter === tab.id ? 'btn-primary' : 'btn-ghost'"
+            :aria-pressed="statusFilter === tab.id"
+            @click="statusFilter = tab.id"
+          >
+            {{ tab.label }}
+          </button>
+        </div>
+        <input
+          v-model="query"
+          type="search"
+          class="input input-sm min-h-9 w-full sm:w-56"
+          :placeholder="t('ui.search_tokens_placeholder')"
+          :aria-label="t('ui.search_tokens_placeholder')"
+        />
       </div>
-      <p class="muted text-xs sm:col-span-3">
-        {{ t('ui.create_up_to_20_active_tokens_create_new_ones_after') }}
-      </p>
-    </form>
-    <section class="panel">
+
       <ReadState
         class="divide-y divide-base-300"
         :loading="inventory.loading.value"
         :loaded="inventory.loaded.value"
         :error="inventory.error.value"
-        :empty="!items.length"
+        :empty="!filteredItems.length"
         :loading-text="t('ui.loading_tokens')"
-        :empty-text="t('ui.no_personal_access_tokens_yet')"
+        :empty-text="
+          items.length ? t('ui.no_matching_tokens') : t('ui.no_personal_access_tokens_yet')
+        "
         @retry="inventory.retry"
       >
-        <article v-for="item in items" :key="item.id" class="flex flex-wrap items-start gap-4 p-6">
-          <div class="min-w-0 flex-1 space-y-2">
-            <h2 class="section-title break-words">
-              {{ item.name }}
-              <span class="pill">{{ item.usable ? t('ui.active_2') : t('ui.inactive') }}</span>
-            </h2>
-            <p class="muted text-xs">
-              {{ t('ui.created_on_0', { 0: displayDate(item.created_at) }) }}
-            </p>
-            <p class="muted text-xs">
-              {{ t('ui.expires_on_0', { 0: displayDate(item.expires_at) }) }}
-            </p>
-            <p class="muted text-xs">
+        <article
+          v-for="item in filteredItems"
+          :key="item.id"
+          class="flex flex-wrap items-center gap-4 px-6 py-4"
+        >
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="break-words text-sm font-semibold">{{ item.name }}</h2>
+              <span class="pill" :class="!item.usable && 'pill-off'">
+                {{ item.usable ? t('ui.active_2') : t('ui.inactive') }}
+              </span>
+            </div>
+            <p class="muted text-xs tabular-nums">
+              {{ t('ui.created_on_0', { 0: displayDate(item.created_at) }) }} ·
+              {{ t('ui.expires_on_0', { 0: displayDate(item.expires_at) }) }} ·
               {{
                 t('ui.last_used_0', {
                   0: item.last_used_at ? displayDate(item.last_used_at) : t('ui.never_used'),
                 })
               }}
             </p>
-            <p v-if="item.rotated_at" class="muted text-xs">
+            <p v-if="item.rotated_at" class="muted text-xs tabular-nums">
               {{ t('ui.last_rotated_on_0', { 0: displayDate(item.rotated_at) }) }}
             </p>
           </div>
-          <button
-            type="button"
-            v-if="item.usable"
-            class="btn btn-outline btn-sm"
-            :disabled="busy || uncollected"
-            @click="rotate(item)"
-          >
-            {{ t('ui.rotate') }}
-          </button>
-          <button
-            type="button"
-            v-if="!item.revoked_at"
-            class="btn btn-ghost btn-sm text-error"
-            :disabled="busy || uncollected"
-            @click="revoke(item)"
-          >
-            {{ t('ui.revoke') }}
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              v-if="item.usable"
+              class="btn btn-outline btn-sm"
+              :disabled="busy || uncollected"
+              @click="rotate(item)"
+            >
+              {{ t('ui.rotate') }}
+            </button>
+            <button
+              type="button"
+              v-if="!item.revoked_at"
+              class="btn btn-ghost btn-sm text-error"
+              :disabled="busy || uncollected"
+              @click="revoke(item)"
+            >
+              {{ t('ui.revoke') }}
+            </button>
+          </div>
         </article>
       </ReadState>
       <PageControls
@@ -191,6 +237,64 @@ async function revoke(item: PersonalToken) {
         @turn="inventory.turn"
       />
     </section>
-    <p class="muted mt-4 text-xs">{{ t('ui.view_active_tokens_and_recent_usage') }}</p>
+
+    <AppDialogue
+      ref="createModal"
+      labelled-by="create-token-title"
+      :blocked="busy"
+      :dismiss="closeCreate"
+    >
+      <form class="modal-box space-y-4" @submit.prevent="create">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="create-token-title" class="section-title">{{ t('ui.create_token') }}</h2>
+            <p class="muted mt-1 text-xs leading-relaxed">
+              {{ t('ui.share_it_only_with_trusted_programs_it_cannot_change_your') }}
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-square btn-sm"
+            :aria-label="t('ui.close')"
+            :disabled="busy"
+            @click="closeCreate"
+          >
+            <AppIcon name="close" :size="17" />
+          </button>
+        </div>
+        <label class="field"
+          >{{ t('ui.token_name')
+          }}<input
+            v-model.trim="name"
+            class="input"
+            required
+            v-bind="codePointLimit(80)"
+            autocomplete="off"
+            :disabled="busy || uncollected"
+        /></label>
+        <label class="field"
+          >{{ t('ui.valid_for_days_1_90')
+          }}<input
+            v-model.number="days"
+            class="input tabular-nums"
+            type="number"
+            min="1"
+            max="90"
+            required
+            :disabled="busy || uncollected"
+        /></label>
+        <p class="muted text-xs leading-relaxed">
+          {{ t('ui.create_up_to_20_active_tokens_create_new_ones_after') }}
+        </p>
+        <div class="flex flex-wrap justify-end gap-2.5 pt-1">
+          <button type="button" class="btn btn-ghost" :disabled="busy" @click="closeCreate">
+            {{ t('ui.cancel') }}
+          </button>
+          <button type="submit" class="btn btn-primary" :disabled="busy || uncollected">
+            {{ t('ui.create_token') }}
+          </button>
+        </div>
+      </form>
+    </AppDialogue>
   </div>
 </template>

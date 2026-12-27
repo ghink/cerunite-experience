@@ -12,6 +12,7 @@ const { t } = useLocale()
 const sdk = useCeruniteAPI('account')
 const { request, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
+const showPassword = ref(false)
 const password = useEnteredSecret(() => binding.value)
 const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
 const totpCode = useEnteredSecret(() => binding.value)
@@ -105,16 +106,29 @@ defineExpose({ focusIdentifier })
       @send="contact.send"
     />
     <label class="field"
-      >{{ t('ui.set_password')
-      }}<input
-        v-model="password"
-        v-password-validity="lengthError"
-        type="password"
-        class="input"
-        autocomplete="new-password"
-        required
-        :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
-      /><small>{{
+      >{{ t('ui.set_password') }}
+      <div class="relative">
+        <input
+          v-model="password"
+          v-password-validity="lengthError"
+          :type="showPassword ? 'text' : 'password'"
+          class="input pr-12"
+          autocomplete="new-password"
+          required
+          :placeholder="t('ui.at_least_0_characters', { 0: minLength })"
+        />
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
+          :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
+          :aria-pressed="showPassword"
+          @click="showPassword = !showPassword"
+        >
+          <AppIcon :name="showPassword ? 'eye-off' : 'eye'" :size="16" />
+        </button>
+      </div>
+      <PasswordStrengthMeter :password="password" :min-length="minLength" />
+      <small>{{
         lengthError || t('ui.use_a_password_of_at_least_0_characters_and_do', { 0: minLength })
       }}</small></label
     >
@@ -122,7 +136,7 @@ defineExpose({ focusIdentifier })
       >{{ t('ui.two_step_verification_code_required_when_enabled')
       }}<input
         v-model.trim="totpCode"
-        class="input"
+        class="input mono"
         autocomplete="off"
         :placeholder="t('ui.authenticator_code_or_recovery_code')"
     /></label>

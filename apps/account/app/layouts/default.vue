@@ -22,14 +22,17 @@ let activeLayout = true
 onScopeDispose(() => {
   activeLayout = false
 })
-const personalLinks = useTranslated(() => [
+const corePersonalLinks = useTranslated(() => [
   { to: '/', icon: 'home', label: t('ui.account_overview') },
   { to: '/profile', icon: 'id-card', label: t('ui.profile') },
   { to: '/security', icon: 'shield', label: t('ui.sign_in_and_security') },
   { to: '/devices', icon: 'devices', label: t('ui.devices') },
   { to: '/apps', icon: 'link', label: t('ui.account_connections') },
+])
+const developerLinks = useTranslated(() => [
   { to: '/tokens', icon: 'key', label: t('ui.personal_access_tokens') },
 ])
+const personalLinks = computed(() => [...corePersonalLinks, ...developerLinks])
 const managementLinks = useTranslated(() => [
   { to: '/admin', icon: 'chart', label: t('ui.administration_overview') },
   { to: '/admin/users', icon: 'users', label: t('ui.users') },
@@ -42,7 +45,11 @@ const managementLinks = useTranslated(() => [
   { to: '/admin/messaging', icon: 'mail', label: t('ui.sms_and_email') },
   { to: '/admin/settings', icon: 'sliders', label: t('ui.account_and_security_settings') },
 ])
-const links = computed(() => [...personalLinks, ...(user.value?.admin ? managementLinks : [])])
+const links = computed(() => [
+  ...personalLinks.value,
+  ...(user.value?.admin ? managementLinks : []),
+])
+const currentLabel = computed(() => links.value.find((x) => active(x.to))?.label || t('ui.account'))
 /** 在会话活动结束时，如果失败则显示失败状态，该状态在布局激活期间保持可见 */
 async function finishSession(end: () => Promise<void>) {
   if (endingSession.value) return
@@ -76,7 +83,7 @@ function signOut() {
     >
     <div
       v-if="drawer.modal.value"
-      class="fixed inset-0 z-30 bg-black/20 lg:hidden"
+      class="fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] lg:hidden"
       @click="drawer.close"
     />
     <aside
@@ -91,24 +98,60 @@ function signOut() {
       :aria-label="t('ui.main_navigation')"
       tabindex="-1"
     >
-      <BrandMark />
-      <div class="mt-12">
-        <p class="eyebrow mb-4 px-4">{{ t('ui.my_account') }}</p>
-        <nav :aria-label="t('ui.main_navigation')" class="space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <BrandMark />
+          <div class="min-w-0">
+            <p class="truncate text-sm font-bold tracking-tight" translate="no">{{ brand }}</p>
+            <p class="muted truncate text-[11px]">
+              {{ tagline || (admin ? t('ui.administration') : t('ui.your_identity_connected')) }}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn btn-ghost btn-square btn-sm lg:hidden"
+          :aria-label="t('ui.close')"
+          @click="drawer.close"
+        >
+          <AppIcon name="close" :size="18" />
+        </button>
+      </div>
+
+      <div class="mt-8 flex-1">
+        <p class="eyebrow mb-2.5 px-3.5">{{ t('ui.my_account') }}</p>
+        <nav :aria-label="t('ui.main_navigation')" class="space-y-1">
           <NuxtLink
-            v-for="link in personalLinks"
+            v-for="link in corePersonalLinks"
             :key="link.to"
             :to="link.to"
             class="nav-item"
             :class="{ active: active(link.to) }"
             @click="drawer.close"
           >
-            <AppIcon :name="link.icon" /><span>{{ link.label }}</span>
+            <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
           </NuxtLink>
         </nav>
-        <template v-if="user?.admin">
-          <p class="eyebrow mb-3 mt-7 px-4">{{ t('ui.administration_2') }}</p>
-          <nav :aria-label="t('ui.administration_navigation')" class="space-y-2">
+
+        <div class="my-4 border-t border-base-300" />
+        <p class="eyebrow mb-2.5 px-3.5">{{ t('ui.developer_section') }}</p>
+        <nav :aria-label="t('ui.developer_section')" class="space-y-1">
+          <NuxtLink
+            v-for="link in developerLinks"
+            :key="link.to"
+            :to="link.to"
+            class="nav-item"
+            :class="{ active: active(link.to) }"
+            @click="drawer.close"
+          >
+            <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
+          </NuxtLink>
+        </nav>
+
+        <template v-if="user?.admin && admin">
+          <div class="my-4 border-t border-base-300" />
+          <p class="eyebrow mb-2.5 px-3.5">{{ t('ui.administration_2') }}</p>
+          <nav :aria-label="t('ui.administration_navigation')" class="space-y-1">
             <NuxtLink
               v-for="link in managementLinks"
               :key="link.to"
@@ -117,30 +160,25 @@ function signOut() {
               :class="{ active: active(link.to) }"
               @click="drawer.close"
             >
-              <AppIcon :name="link.icon" /><span>{{ link.label }}</span>
+              <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
             </NuxtLink>
           </nav>
         </template>
       </div>
-      <div class="mt-auto pt-6">
-        <div class="mb-6 rounded-xl border border-base-300 bg-base-200 p-4">
-          <AppIcon name="shield" class="mb-3 text-primary" />
-          <p class="text-xs font-semibold">
-            {{ admin ? t('ui.protect_trust_with_care') : t('ui.your_account_your_control') }}
-          </p>
-          <p class="muted mt-2 text-xs leading-relaxed">
-            {{
-              admin
-                ? t('ui.critical_actions_are_recorded_so_every_change_can_be_traced')
-                : t('ui.review_devices_manage_application_access_and_adjust_security_settings_at')
-            }}
-          </p>
-        </div>
-        <div class="border-t border-base-300 pt-5">
-          <p class="text-xs text-muted">{{ brand }}</p>
-          <p class="mt-1 text-[10px] tracking-wide text-muted">
-            {{ tagline || (admin ? t('ui.administration') : t('ui.your_identity_connected')) }}
-          </p>
+
+      <div class="mt-auto space-y-4 pt-5">
+        <NuxtLink
+          v-if="user?.admin && !admin"
+          to="/admin"
+          class="flex items-center justify-between rounded-xl border border-base-300 bg-base-200/70 px-3.5 py-2.5 text-xs font-semibold text-base-content transition hover:border-primary/40 hover:text-primary"
+          @click="drawer.close"
+        >
+          <span>{{ t('ui.administration') }}</span>
+          <AppIcon name="arrow" :size="14" />
+        </NuxtLink>
+        <div class="flex items-center justify-between border-t border-base-300 pt-3 lg:hidden">
+          <ThemeSelect />
+          <LanguageSelect />
         </div>
       </div>
     </aside>
@@ -155,32 +193,37 @@ function signOut() {
           :aria-expanded="drawer.modal.value"
           @click="drawer.toggle"
         >
-          <AppIcon name="menu" /></button
-        ><span class="min-w-0 truncate text-xs text-muted"
-          >{{ admin ? t('ui.administration') : t('ui.personal_account_centre')
-          }}<span class="mx-3 text-muted">/</span
-          ><span class="text-primary">{{
-            links.find((x) => active(x.to))?.label || t('ui.account')
-          }}</span></span
-        >
-        <div class="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
-          <ThemeSelect />
-          <LanguageSelect />
-          <span class="hidden items-center gap-1.5 text-[11px] text-muted sm:flex"
-            ><span class="h-1.5 w-1.5 rounded-full bg-success" />{{
-              t('ui.secure_connection')
-            }}</span
+          <AppIcon name="menu" />
+        </button>
+        <div class="flex min-w-0 items-center gap-2 text-xs">
+          <span class="hidden text-muted sm:inline">{{
+            admin ? t('ui.administration') : t('ui.personal_account_centre')
+          }}</span>
+          <span class="hidden text-muted sm:inline">/</span>
+          <span class="truncate text-sm font-semibold text-base-content sm:text-xs sm:text-primary">
+            {{ currentLabel }}
+          </span>
+        </div>
+        <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <div class="hidden items-center gap-1.5 sm:flex">
+            <ThemeSelect />
+            <LanguageSelect />
+          </div>
+          <div class="hidden h-6 w-px bg-base-300 sm:block" />
+          <NuxtLink
+            to="/profile"
+            class="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition hover:bg-base-200"
           >
-          <div class="h-7 w-px bg-base-300" />
-          <AccountAvatar
-            :src="user?.avatar_url"
-            :name="user?.display_name || user?.email || ''"
-            class="h-9 w-9"
-          />
-          <span class="hidden max-w-36 truncate text-sm sm:block">{{
-            user?.display_name || user?.email || user?.phone
-          }}</span
-          ><button
+            <AccountAvatar
+              :src="user?.avatar_url"
+              :name="user?.display_name || user?.email || ''"
+              class="h-8 w-8 text-xs"
+            />
+            <span class="hidden max-w-36 truncate text-sm font-medium sm:block">{{
+              user?.display_name || user?.email || user?.phone
+            }}</span>
+          </NuxtLink>
+          <button
             type="button"
             class="btn btn-ghost btn-square btn-sm"
             :aria-label="t('ui.sign_out')"
@@ -193,14 +236,16 @@ function signOut() {
       </header>
       <main
         id="main-content"
-        class="mx-auto w-full max-w-[1280px] flex-1 px-5 py-8 sm:px-10 lg:px-12 lg:py-11"
+        class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-7 sm:px-9 lg:px-12 lg:py-10"
       >
         <FormFeedback :error="error" class="mb-4" />
         <div
           v-if="admin && currentPath !== '/admin/verify'"
-          class="mb-5 flex items-center justify-between gap-3 text-xs"
+          class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-primary bg-base-100 px-4 py-2.5 text-xs"
         >
-          <span class="text-primary">{{ t('ui.administration_identity_verified') }}</span>
+          <span class="font-medium text-primary">{{
+            t('ui.administration_identity_verified')
+          }}</span>
           <button
             type="button"
             class="btn btn-ghost btn-xs"
@@ -213,7 +258,7 @@ function signOut() {
         <div class="reveal"><slot /></div>
       </main>
       <footer
-        class="mx-auto flex w-full max-w-[1280px] flex-wrap justify-between gap-3 px-5 pb-7 pt-2 text-[11px] text-muted sm:px-10 lg:px-12"
+        class="mx-auto flex w-full max-w-[1120px] flex-wrap justify-between gap-3 px-4 pb-7 pt-2 text-xs text-muted sm:px-9 lg:px-12"
       >
         <span>{{ t('ui.powered_by_cerunite') }}</span>
       </footer>
@@ -231,9 +276,6 @@ function signOut() {
   display: flex;
   flex-direction: column;
 }
-.topbar {
-  flex-shrink: 0;
-}
 .sidebar {
   position: fixed;
   z-index: 40;
@@ -243,12 +285,13 @@ function signOut() {
   display: flex;
   flex-direction: column;
   width: 252px;
-  padding: 31px 22px 26px;
+  padding: 24px 18px 22px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--color-base-100);
   border-right: 1px solid var(--color-base-300);
   transform: translateX(-100%);
-  transition: transform 0.2s;
+  transition: transform 280ms var(--ease-drawer);
 }
 .sidebar-open {
   transform: translateX(0);
@@ -256,35 +299,46 @@ function signOut() {
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 11px;
+  padding: 11px 14px;
   border-radius: 10px;
   color: var(--ui-muted);
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 .nav-item:hover {
   background: var(--color-base-200);
+  color: var(--color-base-content);
 }
 .nav-item.active {
   color: var(--color-primary);
   background: var(--ui-selection);
-  font-weight: 600;
+  font-weight: 640;
 }
 .topbar {
-  height: 80px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  flex-shrink: 0;
+  height: 60px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 20px;
+  gap: 10px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--color-base-300);
   background: var(--ui-topbar);
+  backdrop-filter: blur(10px);
 }
 @media (min-width: 1024px) {
   .sidebar {
     transform: none;
   }
   .topbar {
-    padding: 0 48px;
+    height: 68px;
+    padding: 0 40px;
   }
 }
 </style>

@@ -104,9 +104,9 @@ async function enterAnotherCode() {
 }
 </script>
 <template>
-  <div>
-    <p class="eyebrow mb-4">{{ brand }} · DEVICE SIGN-IN</p>
-    <h1 class="text-2xl font-semibold">
+  <div class="ux">
+    <p class="eyebrow mb-3" translate="no">{{ brand }} · DEVICE SIGN-IN</p>
+    <h1 class="text-[26px] font-bold tracking-tight">
       {{
         contentText(interaction?.client.name, interaction?.client.name_i18n) ||
         t('ui.device_sign_in')
@@ -123,15 +123,15 @@ async function enterAnotherCode() {
       @restart="enterAnotherCode"
     />
     <FormFeedback v-else inline :error="error" class="my-5" />
-    <form v-if="!request" class="space-y-5" @submit.prevent="claim">
-      <p class="muted text-sm">
+    <form v-if="!request" class="mt-4 space-y-5" @submit.prevent="claim">
+      <p class="muted text-sm leading-relaxed">
         {{ t('ui.enter_the_code_shown_on_your_tv_or_command_line') }}
       </p>
       <label class="field"
         >{{ t('ui.device_code')
         }}<input
           v-model.trim="code"
-          class="input mono uppercase"
+          class="input mono text-center text-lg uppercase tracking-[0.2em]"
           maxlength="20"
           autocomplete="off"
           autocapitalize="characters"
@@ -139,38 +139,44 @@ async function enterAnotherCode() {
           required
           placeholder="BCDF-GHJK"
       /></label>
-      <button type="submit" class="btn btn-primary w-full" :disabled="busy">
+      <button type="submit" class="btn btn-primary h-12 w-full" :disabled="busy">
         {{ t('ui.review_sign_in_request') }}
       </button>
     </form>
     <template v-else-if="interaction">
-      <div v-if="['approved', 'consumed'].includes(interaction.status || '')" class="panel p-5">
+      <div
+        v-if="['approved', 'consumed'].includes(interaction.status || '')"
+        class="rounded-2xl border border-success/40 bg-success-soft p-5 text-sm font-medium text-success"
+      >
         {{ t('ui.sign_in_approved_return_to_your_device_to_continue') }}
       </div>
-      <div v-else-if="interaction.status === 'denied'" class="panel p-5">
+      <div v-else-if="interaction.status === 'denied'" class="panel p-5 text-sm">
         {{ t('ui.this_device_sign_in_was_cancelled') }}
       </div>
       <template v-else>
-        <p class="muted mt-4 text-sm">
+        <p class="muted mt-3 text-sm leading-relaxed">
           {{ t('ui.check_the_code_shown_on_your_device_the_application_name') }}
         </p>
-        <p class="mono my-5 rounded-xl bg-base-200 p-5 text-center text-2xl tracking-widest">
+        <p
+          class="mono my-5 rounded-2xl border border-base-300 bg-base-200 p-5 text-center text-2xl font-bold tracking-[0.22em]"
+          translate="no"
+        >
           {{ interaction.user_code }}
         </p>
         <div v-if="!interaction.authenticated" class="space-y-3">
           <NuxtLink
             :to="loginDestination(request, undefined, false, route.query.ui_locales)"
-            class="btn btn-primary w-full"
+            class="btn btn-primary h-12 w-full"
             >{{ t('ui.sign_in_or_register_with_cerunite') }}</NuxtLink
           >
         </div>
         <div v-else-if="interaction.reauthenticate || interaction.mfa_required" class="space-y-3">
-          <p class="text-sm">
+          <p class="text-sm leading-relaxed">
             {{ t('ui.this_action_requires_recent_authentication_and_any_two_step_verification') }}
           </p>
           <NuxtLink
             :to="loginDestination(request, undefined, false, route.query.ui_locales)"
-            class="btn btn-primary w-full"
+            class="btn btn-primary h-12 w-full"
             >{{ t('ui.verify_again_to_continue') }}</NuxtLink
           >
           <NuxtLink
@@ -183,31 +189,42 @@ async function enterAnotherCode() {
           </button>
         </div>
         <div v-else class="space-y-5">
-          <div class="rounded-xl bg-base-200 p-4 text-sm">
-            <p>{{ user?.display_name || user?.email || user?.phone }}</p>
-            <p class="mono muted mt-1 text-xs">{{ t('ui.uid_0', { 0: user?.uid || '—' }) }}</p>
+          <div
+            class="flex items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-200/70 p-4 text-sm"
+          >
+            <div class="min-w-0">
+              <p class="truncate font-semibold">
+                {{ user?.display_name || user?.email || user?.phone }}
+              </p>
+              <p class="mono muted mt-0.5 text-xs" translate="no">
+                {{ t('ui.uid_0', { 0: user?.uid || '—' }) }}
+              </p>
+            </div>
             <NuxtLink
               :to="loginDestination(request, undefined, false, route.query.ui_locales)"
-              class="link mt-3 inline-block text-primary"
+              class="shrink-0 text-xs font-medium text-primary hover:underline"
             >
               {{ t('ui.use_another_account') }}
             </NuxtLink>
           </div>
-          <p class="text-sm">{{ t('ui.also_allow_this_application_to_access') }}</p>
-          <ul class="space-y-2 text-sm">
-            <li v-for="scope in scopes" :key="scope.key">
-              <strong>{{ scope.label }}</strong>
-              <p class="muted">{{ scope.description }}</p>
+          <p class="text-sm font-medium">{{ t('ui.also_allow_this_application_to_access') }}</p>
+          <ul
+            v-if="scopes.length"
+            class="divide-y divide-base-300 rounded-2xl border border-base-300 bg-base-200/40 px-4 text-sm"
+          >
+            <li v-for="scope in scopes" :key="scope.key" class="py-3">
+              <strong class="font-semibold">{{ scope.label }}</strong>
+              <p class="muted mt-0.5 text-xs">{{ scope.description }}</p>
             </li>
           </ul>
-          <label class="flex gap-3 text-sm leading-relaxed"
+          <label class="flex cursor-pointer gap-3 text-sm leading-relaxed"
             ><input v-model="confirmed" type="checkbox" class="checkbox checkbox-sm mt-1" />{{
               t('ui.i_am_signing_in_on_this_device_the_codes_match')
             }}</label
           >
           <button
             type="button"
-            class="btn btn-primary w-full"
+            class="btn btn-primary h-12 w-full"
             :disabled="busy || !confirmed"
             @click="decide(true)"
           >
@@ -217,7 +234,7 @@ async function enterAnotherCode() {
         <button
           type="button"
           v-if="interaction.authenticated"
-          class="btn btn-ghost mt-4 w-full"
+          class="btn btn-ghost mt-3 w-full"
           :disabled="busy"
           @click="decide(false)"
         >

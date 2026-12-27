@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #407 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#407 -->
 <script setup lang="ts">
 import type { PasskeyInput } from '@cerunite/sdk/api'
 /** 接收已接受的通行密钥的延续 */
@@ -10,6 +11,8 @@ const { binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
 const supported = passkeysSupported()
 const guard = useAttemptGuard(() => binding.value, clearOutcome)
+const clipId = `u407c-${useId()}`
+const gradId = `u407g-${useId()}`
 let conditional: { prompting: boolean } | undefined
 
 /** 清除之前的尝试结果 */
@@ -26,8 +29,8 @@ function cancelAutofill() {
 }
 watch(
   busy,
-  (working) => {
-    if (working) cancelAutofill()
+  (active) => {
+    if (active) cancelAutofill()
   },
   { flush: 'sync' },
 )
@@ -75,27 +78,215 @@ async function authenticate() {
 }
 </script>
 <template>
-  <div v-if="supported">
-    <div class="my-6 flex items-center gap-4 text-[11px] text-muted">
+  <div v-if="supported" class="ux">
+    <div class="my-5 flex items-center gap-4 text-xs text-muted">
       <div class="h-px flex-1 bg-base-300" />
       {{ t('ui.or_use_a_passkey') }}
       <div class="h-px flex-1 bg-base-300" />
     </div>
-    <button
-      type="button"
-      class="btn btn-outline h-12 w-full border-base-300 font-normal"
-      :disabled="busy"
-      @click="authenticate"
-    >
-      <span v-if="working" class="loading loading-spinner loading-xs" /><AppIcon
-        v-else
-        name="fingerprint"
-        :size="21"
-      />{{ t('ui.sign_in_with_a_passkey') }}
-    </button>
-    <p class="muted mt-3 text-center text-[11px]">
+    <div class="u407" :class="{ 'is-scan': working }">
+      <button
+        type="button"
+        class="u407-b"
+        :disabled="busy"
+        :aria-busy="working || undefined"
+        @click="authenticate"
+      >
+        <span class="u407-content">
+          <svg class="u407-fp" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <clipPath :id="clipId">
+                <rect class="cr" x="0" y="0" width="64" height="66" />
+              </clipPath>
+              <linearGradient :id="gradId" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-opacity="0" />
+                <stop offset="1" stop-opacity=".28" />
+              </linearGradient>
+            </defs>
+            <g class="bs">
+              <path
+                style="--i: 0"
+                pathLength="1"
+                d="M28 37v-6a4 4 0 0 1 8 0v3.5c0 3-.6 5.8-1.8 8.3"
+              />
+              <path
+                style="--i: 1"
+                pathLength="1"
+                d="M22 46V31a10 10 0 0 1 20 0v2.5c0 5.6-1.1 10.6-3.2 15"
+              />
+              <path style="--i: 2" pathLength="1" d="M16 41V31a16 16 0 0 1 32 0v1.5" />
+              <path style="--i: 3" pathLength="1" d="M47.8 38.5c-.4 4.6-1.5 8.8-3.2 12.6" />
+              <path style="--i: 4" pathLength="1" d="M10 36v-5a22 22 0 0 1 36.6-16.4" />
+              <path style="--i: 5" pathLength="1" d="M51.2 20.4A22 22 0 0 1 54 31v5" />
+            </g>
+            <g class="ac" :clip-path="`url(#${clipId})`">
+              <path
+                style="--i: 0"
+                pathLength="1"
+                d="M28 37v-6a4 4 0 0 1 8 0v3.5c0 3-.6 5.8-1.8 8.3"
+              />
+              <path
+                style="--i: 1"
+                pathLength="1"
+                d="M22 46V31a10 10 0 0 1 20 0v2.5c0 5.6-1.1 10.6-3.2 15"
+              />
+              <path style="--i: 2" pathLength="1" d="M16 41V31a16 16 0 0 1 32 0v1.5" />
+              <path style="--i: 3" pathLength="1" d="M47.8 38.5c-.4 4.6-1.5 8.8-3.2 12.6" />
+              <path style="--i: 4" pathLength="1" d="M10 36v-5a22 22 0 0 1 36.6-16.4" />
+              <path style="--i: 5" pathLength="1" d="M51.2 20.4A22 22 0 0 1 54 31v5" />
+            </g>
+            <g class="sl">
+              <rect x="4" y="-14" width="56" height="14" :fill="`url(#${gradId})`" />
+              <rect x="4" y="-1" width="56" height="2" rx="1" />
+            </g>
+          </svg>
+          <span class="u407-t">{{ t('ui.sign_in_with_a_passkey') }}</span>
+        </span>
+      </button>
+    </div>
+    <p class="muted mt-2.5 text-center text-xs">
       {{ t('ui.sign_in_securely_with_fingerprint_face_or_device_unlock') }}
     </p>
     <FormFeedback :error="error" class="mt-3" />
   </div>
 </template>
+<style scoped>
+.u407 {
+  position: relative;
+  width: 100%;
+  min-height: 50px;
+  display: grid;
+  place-items: center;
+}
+.u407-b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+  box-shadow: inset 0 0 0 1px var(--ux-line-2);
+  font-size: 14.5px;
+  font-weight: 600;
+  transition:
+    width 0.55s var(--ux-spring),
+    height 0.55s var(--ux-spring),
+    border-radius 0.45s var(--ux-ease),
+    background-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.2s var(--ux-ease);
+}
+.u407:not(.is-scan) .u407-b:hover:not(:disabled) {
+  background: var(--ux-surface-3);
+}
+.u407:not(.is-scan) .u407-b:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.u407-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.u407-t {
+  white-space: nowrap;
+  transition:
+    opacity 0.2s,
+    transform 0.35s var(--ux-spring),
+    width 0.35s var(--ux-ease);
+}
+.u407-fp {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  overflow: visible;
+  transition:
+    width 0.5s var(--ux-spring),
+    height 0.5s var(--ux-spring);
+}
+.u407-fp path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.u407-fp .ac path {
+  stroke: var(--ux-accent);
+}
+.u407-fp .cr {
+  transform: translateY(-66px);
+}
+.u407-fp .sl {
+  opacity: 0;
+}
+.u407-fp .sl rect:last-child {
+  fill: var(--ux-accent);
+}
+.u407-fp stop {
+  stop-color: var(--ux-accent);
+}
+.u407.is-scan .u407-b {
+  width: 112px;
+  height: 112px;
+  border-radius: 32px;
+  background: var(--ux-surface);
+  color: color-mix(in srgb, var(--ux-ink-3) 65%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--ux-line-2),
+    0 18px 40px -22px var(--ux-shadow-strong);
+  cursor: default;
+}
+.u407.is-scan .u407-content {
+  gap: 0;
+}
+.u407.is-scan .u407-t {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.u407.is-scan .u407-fp {
+  width: 58px;
+  height: 58px;
+}
+.u407.is-scan .u407-fp path {
+  stroke-width: 2.6;
+  animation: u407-draw 0.55s var(--ux-ease) backwards;
+  animation-delay: calc(0.12s + var(--i) * 65ms);
+}
+.u407.is-scan .u407-fp .cr {
+  animation: u407-sweep 1.2s cubic-bezier(0.45, 0, 0.4, 1) 0.5s infinite;
+}
+.u407.is-scan .u407-fp .sl {
+  animation: u407-line 1.2s cubic-bezier(0.45, 0, 0.4, 1) 0.5s infinite;
+}
+@keyframes u407-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes u407-sweep {
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes u407-line {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(56px);
+  }
+}
+</style>

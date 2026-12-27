@@ -53,94 +53,107 @@ async function removePasskey(id: string) {
 }
 </script>
 <template>
-  <section class="panel p-6 sm:p-7" aria-labelledby="security-passkeys-title">
-    <div class="flex items-start gap-4">
-      <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-base-200 text-primary"
-        ><AppIcon name="fingerprint" :size="24"
+  <section class="panel overflow-hidden" aria-labelledby="security-passkeys-title">
+    <div class="flex flex-wrap items-start gap-4 border-b border-base-300 px-6 py-5">
+      <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+        ><AppIcon name="fingerprint" :size="22"
       /></span>
-      <div>
-        <h2 id="security-passkeys-title" class="section-title">{{ t('ui.passkeys') }}</h2>
-        <p class="muted mt-2 text-xs leading-relaxed">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h3 id="security-passkeys-title" class="section-title">{{ t('ui.passkeys') }}</h3>
+          <span class="pill">{{ t('ui.recommended') }}</span>
+        </div>
+        <p class="muted mt-1 text-xs leading-relaxed">
           {{ t('ui.sign_in_with_your_device_s_fingerprint_face_or_unlock') }}
         </p>
       </div>
-      <span class="pill ml-auto hidden sm:inline-flex">{{ t('ui.recommended') }}</span>
     </div>
-    <FormFeedback :error="error" :success="success" />
-    <ReadState
-      class="mt-5 divide-y divide-base-300"
-      :loading="enrolled.loading.value"
-      :loaded="enrolled.loaded.value"
-      :error="enrolled.error.value"
-      :empty="!passkeys.length"
-      :loading-text="t('ui.loading_passkeys')"
-      :empty-text="t('ui.no_passkeys_added_yet')"
-      @retry="load"
-    >
-      <div v-for="key in passkeys" :key="key.id" class="flex flex-wrap items-center gap-3 py-4">
-        <AppIcon name="key" class="text-muted" />
-        <div>
-          <p class="text-sm">{{ key.name || t('ui.passkey') }}</p>
-          <p class="muted mt-1 text-xs">
-            {{ t('ui.added_on_0', { 0: displayDate(key.created_at) }) }}
-          </p>
-        </div>
+    <div class="p-6">
+      <FormFeedback :error="error" :success="success" class="mb-4" />
+      <ReadState
+        class="divide-y divide-base-300"
+        :loading="enrolled.loading.value"
+        :loaded="enrolled.loaded.value"
+        :error="enrolled.error.value"
+        :empty="!passkeys.length"
+        :loading-text="t('ui.loading_passkeys')"
+        :empty-text="t('ui.no_passkeys_added_yet')"
+        @retry="load"
+      >
         <div
-          v-if="removing === key.id"
-          class="ml-auto flex flex-wrap items-center gap-2"
-          role="group"
-          :aria-label="t('ui.confirm_passkey_removal')"
+          v-for="key in passkeys"
+          :key="key.id"
+          class="flex flex-wrap items-center gap-3 py-3.5 first:pt-0"
         >
-          <p class="text-xs text-error">
-            {{ t('ui.removing_this_passkey_prevents_this_device_from_using_it_to') }}
-          </p>
+          <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-base-200 text-muted">
+            <AppIcon name="key" :size="17" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-medium">{{ key.name || t('ui.passkey') }}</p>
+            <p class="muted mt-0.5 text-xs tabular-nums">
+              {{ t('ui.added_on_0', { 0: displayDate(key.created_at) }) }}
+            </p>
+          </div>
+          <div
+            v-if="removing === key.id"
+            class="ml-auto flex flex-wrap items-center gap-2"
+            role="group"
+            :aria-label="t('ui.confirm_passkey_removal')"
+          >
+            <p class="text-xs text-error">
+              {{ t('ui.removing_this_passkey_prevents_this_device_from_using_it_to') }}
+            </p>
+            <button
+              type="button"
+              ref="confirmControl"
+              class="btn btn-error btn-sm"
+              :disabled="busy"
+              @click="removePasskey(key.id)"
+            >
+              {{ t('ui.confirm_removal') }}</button
+            ><button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              :disabled="busy"
+              @click="removing = ''"
+            >
+              {{ t('ui.cancel') }}
+            </button>
+          </div>
           <button
             type="button"
-            ref="confirmControl"
-            class="btn btn-error btn-sm"
+            v-else
+            class="btn btn-ghost btn-sm ml-auto text-error"
             :disabled="busy"
-            @click="removePasskey(key.id)"
+            @click="askRemoval(key.id)"
           >
-            {{ t('ui.confirm_removal') }}</button
-          ><button
-            type="button"
-            class="btn btn-ghost btn-sm"
-            :disabled="busy"
-            @click="removing = ''"
-          >
-            {{ t('ui.cancel') }}
+            {{ t('ui.remove') }}
           </button>
         </div>
-        <button
-          type="button"
-          v-else
-          class="btn btn-ghost btn-sm ml-auto text-error"
-          :disabled="busy"
-          @click="askRemoval(key.id)"
-        >
-          {{ t('ui.remove') }}
-        </button>
-      </div>
-    </ReadState>
-    <form class="mt-5 flex flex-wrap items-end gap-3" @submit.prevent="addPasskey">
-      <label class="field min-w-0 flex-1 sm:max-w-xs"
-        >{{ t('ui.passkey_name')
-        }}<input
-          v-model="passkeyName"
-          class="input"
-          required
-          v-bind="codePointLimit(80)"
-          :placeholder="t('ui.e_g_my_macbook')" /></label
-      ><button
-        type="submit"
-        class="btn btn-primary h-12"
-        :disabled="busy || !passkeyName || !supported"
+      </ReadState>
+      <form
+        class="mt-5 flex flex-wrap items-end gap-3 border-t border-base-300 pt-5"
+        @submit.prevent="addPasskey"
       >
-        <AppIcon name="plus" :size="16" />{{ t('ui.add_passkey') }}
-      </button>
-    </form>
-    <p v-if="!supported" class="muted mt-3 text-xs">
-      {{ t('ui.this_browser_does_not_support_passkeys_add_one_from_a') }}
-    </p>
+        <label class="field min-w-0 flex-1 sm:max-w-xs"
+          >{{ t('ui.passkey_name')
+          }}<input
+            v-model="passkeyName"
+            class="input"
+            required
+            v-bind="codePointLimit(80)"
+            :placeholder="t('ui.e_g_my_macbook')" /></label
+        ><button
+          type="submit"
+          class="btn btn-primary h-12"
+          :disabled="busy || !passkeyName || !supported"
+        >
+          <AppIcon name="plus" :size="16" />{{ t('ui.add_passkey') }}
+        </button>
+      </form>
+      <p v-if="!supported" class="muted mt-3 text-xs">
+        {{ t('ui.this_browser_does_not_support_passkeys_add_one_from_a') }}
+      </p>
+    </div>
   </section>
 </template>

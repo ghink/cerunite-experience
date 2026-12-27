@@ -108,7 +108,7 @@ async function decide(accept: boolean) {
 }
 </script>
 <template>
-  <div>
+  <div class="ux">
     <ApplicationIdentity
       v-if="interaction"
       heading="h1"
@@ -116,27 +116,33 @@ async function decide(accept: boolean) {
       :name-i18n="interaction.client.name_i18n"
       :branding="interaction.client.branding"
     />
-    <h1 v-else class="text-2xl font-semibold">{{ t('ui.application_access') }}</h1>
-    <div v-if="interaction?.dynamic" class="panel mt-4 space-y-2 p-4 text-sm">
-      <p class="font-semibold">
+    <h1 v-else class="text-2xl font-bold tracking-tight">{{ t('ui.application_access') }}</h1>
+    <div
+      v-if="interaction?.dynamic"
+      class="mt-4 space-y-2 rounded-2xl border border-warning/40 bg-warning-soft p-4 text-sm"
+    >
+      <p class="font-semibold text-warning">
         {{ t('ui.this_application_has_not_been_registered_by_the_administrator') }}
       </p>
-      <p>{{ t('ui.the_application_provides_its_own_name_check_the_domain_you') }}</p>
-      <p class="break-all font-mono font-semibold">{{ interaction.metadata_host }}</p>
-      <p class="muted break-all text-xs">{{ interaction.client.client_id }}</p>
+      <p class="text-xs leading-relaxed">
+        {{ t('ui.the_application_provides_its_own_name_check_the_domain_you') }}
+      </p>
+      <p class="mono break-all font-semibold" translate="no">{{ interaction.metadata_host }}</p>
+      <p class="mono muted break-all text-xs" translate="no">{{ interaction.client.client_id }}</p>
     </div>
-    <p v-if="interaction" class="muted mb-6 mt-4 text-sm leading-relaxed">
+    <p v-if="interaction" class="muted mb-5 mt-3 text-sm leading-relaxed">
       {{ t('ui.review_application_permissions', { 0: brand }) }}
     </p>
     <div
       v-if="interaction?.client.branding?.terms_url || interaction?.client.branding?.privacy_url"
-      class="mb-5 flex flex-wrap gap-4 text-xs text-primary"
+      class="mb-4 flex flex-wrap gap-4 text-xs text-primary"
     >
       <a
         v-if="interaction.client.branding.terms_url"
         :href="interaction.client.branding.terms_url"
         target="_blank"
         rel="noopener noreferrer"
+        class="hover:underline"
         >{{ t('ui.terms_of_service_2') }}</a
       >
       <a
@@ -144,6 +150,7 @@ async function decide(accept: boolean) {
         :href="interaction.client.branding.privacy_url"
         target="_blank"
         rel="noopener noreferrer"
+        class="hover:underline"
         >{{ t('ui.privacy_policy') }}</a
       >
     </div>
@@ -173,31 +180,47 @@ async function decide(accept: boolean) {
         >{{ t('ui.go_to_personal_security_settings') }}</NuxtLink
       >
     </div>
-    <template v-else-if="interaction?.authenticated && !interaction.device"
-      ><ul v-if="permissions.length" class="mb-6 divide-y divide-base-300 border-y border-base-300">
-        <li v-for="scope in permissions" :key="scope.key" class="flex items-start gap-3 py-3">
-          <AppIcon name="check" :size="18" class="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <p class="text-sm font-medium">
-              {{ scope.label }}
+    <template v-else-if="interaction?.authenticated && !interaction.device">
+      <div
+        class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-base-300 bg-base-200/70 px-4 py-3 text-xs"
+      >
+        <div class="flex min-w-0 items-center gap-3">
+          <AccountAvatar
+            :src="user?.avatar_url"
+            :name="user?.display_name || user?.email || ''"
+            class="h-8 w-8 text-xs"
+          />
+          <div class="min-w-0">
+            <p class="truncate font-semibold text-base-content">
+              {{ user?.display_name || user?.email || user?.phone }}
             </p>
-            <p class="muted mt-1 text-xs">
-              {{ scope.description }}
-            </p>
+            <p class="mono muted truncate text-[11px]" translate="no">{{ user?.uid }}</p>
           </div>
-        </li>
-      </ul>
-      <div class="mb-6 rounded-xl bg-base-200 p-4 text-xs">
-        <span class="muted">{{ t('ui.signed_in_account') }}</span>
-        <p class="mt-2 font-medium">{{ user?.display_name || user?.email || user?.phone }}</p>
-        <p class="mono muted mt-1">{{ user?.uid }}</p>
+        </div>
         <NuxtLink
           :to="loginDestination(request, undefined, false, route.query.ui_locales)"
-          class="link mt-3 inline-block text-primary"
+          class="shrink-0 font-medium text-primary hover:underline"
         >
           {{ t('ui.use_another_account') }}
         </NuxtLink>
       </div>
+      <ul
+        v-if="permissions.length"
+        class="mb-6 divide-y divide-base-300 rounded-2xl border border-base-300 bg-base-200/40 px-4"
+      >
+        <li v-for="scope in permissions" :key="scope.key" class="flex items-start gap-3 py-3.5">
+          <span
+            class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"
+            aria-hidden="true"
+          >
+            <AppIcon name="check" :size="15" />
+          </span>
+          <div class="min-w-0">
+            <p class="text-sm font-semibold">{{ scope.label }}</p>
+            <p class="muted mt-0.5 text-xs leading-relaxed">{{ scope.description }}</p>
+          </div>
+        </li>
+      </ul>
       <button
         type="button"
         class="btn btn-primary h-12 w-full"
@@ -208,10 +231,10 @@ async function decide(accept: boolean) {
           t('ui.agree_and_continue')
         }}<AppIcon name="arrow" :size="17" />
       </button>
-      <p class="muted mt-6 text-center text-[11px] leading-relaxed">
+      <p class="muted mt-5 text-center text-xs leading-relaxed">
         {{ t('ui.you_can_revoke_access_at_any_time_in_account_connections') }}
-      </p></template
-    >
+      </p>
+    </template>
     <p v-else-if="busy" role="status" class="muted text-sm">
       {{ t('ui.checking_authorisation_request') }}
     </p>

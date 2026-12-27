@@ -15,6 +15,8 @@ const devices = usePagedQuery({
   read: (_filters, page, signal) => sdk.call('getAccountSessions', { signal, query: { page } }),
 })
 const { items: sessions, start: load, page, total } = devices
+const currentSessions = computed(() => sessions.value.filter((session) => session.current))
+const otherSessions = computed(() => sessions.value.filter((session) => !session.current))
 const hasRegion = computed(() => sessions.value.some((session) => locationName(session.location)))
 const methods = useTranslated<Record<string, string>>(() => ({
   password: t('ui.password_2'),
@@ -57,6 +59,36 @@ async function revoke(session: AccountSession) {
   }, t('ui.device_signed_out'))
 }
 
+/** 退出当前页除本机以外的其他设备 */
+async function revokeOthers() {
+  const targets = otherSessions.value
+  if (!targets.length) return
+  const confirmed = await confirm({
+    title: t('ui.sign_out_other_devices'),
+    message: t('ui.sign_out_other_devices_confirm', { 0: targets.length }),
+    action: t('ui.sign_out_other_devices'),
+    danger: true,
+  })
+  if (!confirmed) return
+  await run(async () => {
+    const results = await Promise.allSettled(
+      targets.map((session) =>
+        sdk.call('deleteAccountSessionsById', { params: { id: session.id } }),
+      ),
+    )
+    const failed = results.filter((entry) => entry.status === 'rejected').length
+    await devices.refresh()
+    if (failed > 0) {
+      error.value = t('ui.sign_out_other_devices_partial_failure', {
+        0: targets.length - failed,
+        1: failed,
+      })
+      return
+    }
+    success.value = t('ui.device_signed_out')
+  })
+}
+
 /** 确认后结束账号的每个会话 */
 async function revokeAll() {
   const confirmed = await confirm({
@@ -81,23 +113,34 @@ function deviceName(ua: string) {
   if (/Linux/i.test(ua)) return t('ui.linux_device')
   return t('ui.browser_session')
 }
+
+/** 根据 User-Agent 匹配设备图标 */
+function deviceIcon(ua: string) {
+  if (/iPhone|iPad|Android|Mobile/i.test(ua)) return 'phone'
+  if (/Macintosh|Windows|Linux/i.test(ua)) return 'laptop'
+  return 'devices'
+}
 </script>
 <template>
-  <div>
+  <div class="space-y-6">
     <PageHeading
       eyebrow="DEVICES & SESSIONS"
       :title="t('ui.devices')"
       :description="t('ui.review_active_sessions_and_remove_devices_you_no_longer_use')"
-      ><button
+    >
+      <button
+        v-if="otherSessions.length"
         type="button"
-        class="btn btn-outline border-base-300 text-sm text-error"
+        class="btn btn-outline btn-sm"
         :disabled="busy"
-        @click="revokeAll"
+        @click="revokeOthers"
       >
-        {{ t('ui.sign_out_all_devices_2') }}
-      </button></PageHeading
-    ><FormFeedback :error="error" :success="success" class="mb-5" />
-    <section class="panel">
+        {{ t('ui.sign_out_other_devices') }}
+      </button>
+    </PageHeading>
+    <FormFeedback :error="error" :success="success" />
+
+    <section class="panel overflow-hidden">
       <ReadState
         class="divide-y divide-base-300"
         :loading="devices.loading.value"
@@ -108,42 +151,111 @@ function deviceName(ua: string) {
         :empty-text="t('ui.no_active_devices')"
         @retry="devices.retry"
       >
-        <article
-          v-for="session in sessions"
-          :key="session.id"
-          class="flex flex-wrap items-start gap-4 p-6"
+        <div
+          v-if="currentSessions.length"
+          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold text-muted"
         >
-          <span class="grid h-12 w-12 place-items-center rounded-xl bg-base-200 text-muted"
-            ><AppIcon name="devices" :size="24"
-          /></span>
+          {{ t('ui.this_device') }}
+        </div>
+        <article
+          v-for="session in currentSessions"
+          :key="session.id"
+          class="flex flex-wrap items-start gap-4 p-5 sm:px-6"
+        >
+          <span
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+          >
+            <AppIcon :name="deviceIcon(session.user_agent)" :size="22" />
+          </span>
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
               <h2 class="text-sm font-semibold">{{ deviceName(session.user_agent) }}</h2>
-              <span v-if="session.current" class="pill">{{ t('ui.this_device') }}</span
-              ><span v-if="session.audience === 'native'" class="pill">{{
+              <span class="pill">{{ t('ui.this_device') }}</span>
+              <span v-if="session.audience === 'native'" class="pill-muted">{{
                 t('ui.mini_program_login')
               }}</span>
-              <span v-if="session.audience === 'device'" class="pill">{{
+              <span v-if="session.audience === 'device'" class="pill-muted">{{
                 t('ui.device_sign_in')
               }}</span>
-              <span v-if="session.audience === 'impersonation'" class="pill">{{
+              <span v-if="session.audience === 'impersonation'" class="pill pill-warn">{{
                 t('ui.administrator_impersonation')
               }}</span>
             </div>
-            <p class="muted mt-2 text-xs">
-              {{ session.ip || t('ui.unknown_ip') }} · {{ methodName(session.method)
+            <p class="muted mt-1.5 text-xs">
+              <span class="mono" translate="no">{{ session.ip || t('ui.unknown_ip') }}</span> ·
+              {{ methodName(session.method)
               }}{{ session.mfa ? t('ui.two_step_verification_completed') : '' }}
             </p>
-            <p v-if="locationName(session.location)" class="muted mt-2 text-xs">
+            <p v-if="locationName(session.location)" class="muted mt-1 text-xs">
               {{ t('ui.approximate_region_0', { 0: locationName(session.location) }) }}
             </p>
-            <p class="muted mt-2 text-xs">
+            <p class="muted mt-1 text-xs tabular-nums">
               {{ t('ui.signed_in_on_0', { 0: displayDate(session.created_at) }) }}
             </p>
-            <details class="mt-3 text-xs text-muted">
+            <details class="mt-2.5 text-xs text-muted">
               <summary class="cursor-pointer">{{ t('ui.device_details') }}</summary>
               <p class="mt-2 break-all leading-relaxed">{{ session.user_agent }}</p>
-              <p class="mt-1">{{ t('ui.expires_on_0', { 0: displayDate(session.expires_at) }) }}</p>
+              <p class="mt-1 tabular-nums">
+                {{ t('ui.expires_on_0', { 0: displayDate(session.expires_at) }) }}
+              </p>
+            </details>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm text-error"
+            :disabled="busy"
+            @click="revoke(session)"
+          >
+            {{ t('ui.sign_out_device') }}
+          </button>
+        </article>
+
+        <div
+          v-if="otherSessions.length"
+          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold text-muted"
+        >
+          {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
+        </div>
+        <article
+          v-for="session in otherSessions"
+          :key="session.id"
+          class="flex flex-wrap items-start gap-4 p-5 sm:px-6"
+        >
+          <span
+            class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
+          >
+            <AppIcon :name="deviceIcon(session.user_agent)" :size="22" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h2 class="text-sm font-semibold">{{ deviceName(session.user_agent) }}</h2>
+              <span v-if="session.audience === 'native'" class="pill-muted">{{
+                t('ui.mini_program_login')
+              }}</span>
+              <span v-if="session.audience === 'device'" class="pill-muted">{{
+                t('ui.device_sign_in')
+              }}</span>
+              <span v-if="session.audience === 'impersonation'" class="pill pill-warn">{{
+                t('ui.administrator_impersonation')
+              }}</span>
+            </div>
+            <p class="muted mt-1.5 text-xs">
+              <span class="mono" translate="no">{{ session.ip || t('ui.unknown_ip') }}</span> ·
+              {{ methodName(session.method)
+              }}{{ session.mfa ? t('ui.two_step_verification_completed') : '' }}
+            </p>
+            <p v-if="locationName(session.location)" class="muted mt-1 text-xs">
+              {{ t('ui.approximate_region_0', { 0: locationName(session.location) }) }}
+            </p>
+            <p class="muted mt-1 text-xs tabular-nums">
+              {{ t('ui.signed_in_on_0', { 0: displayDate(session.created_at) }) }}
+            </p>
+            <details class="mt-2.5 text-xs text-muted">
+              <summary class="cursor-pointer">{{ t('ui.device_details') }}</summary>
+              <p class="mt-2 break-all leading-relaxed">{{ session.user_agent }}</p>
+              <p class="mt-1 tabular-nums">
+                {{ t('ui.expires_on_0', { 0: displayDate(session.expires_at) }) }}
+              </p>
             </details>
           </div>
           <button
@@ -166,16 +278,27 @@ function deviceName(ua: string) {
         @turn="devices.turn"
       />
     </section>
-    <div
-      class="mt-6 flex items-start gap-3 rounded-xl border border-base-300 bg-base-200 p-5 text-muted"
+
+    <section
+      class="panel flex flex-wrap items-center justify-between gap-4 border-error/30 p-5 sm:px-6"
     >
-      <AppIcon name="shield" class="shrink-0" :size="18" />
-      <p class="text-xs leading-relaxed">
-        {{ t('ui.unrecognised_device_sign_it_out_now_then_change_your_password') }}
-        <span v-if="hasRegion">{{
-          t('ui.regions_are_estimated_from_ip_addresses_and_may_reflect_a')
-        }}</span>
-      </p>
-    </div>
+      <div class="min-w-0 flex-1">
+        <h2 class="text-sm font-semibold text-error">{{ t('ui.sign_out_all_devices_2') }}</h2>
+        <p class="muted mt-1 text-xs leading-relaxed">
+          {{ t('ui.unrecognised_device_sign_it_out_now_then_change_your_password') }}
+          <span v-if="hasRegion">
+            {{ t('ui.regions_are_estimated_from_ip_addresses_and_may_reflect_a') }}
+          </span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-outline btn-sm border-error/40 text-error"
+        :disabled="busy"
+        @click="revokeAll"
+      >
+        {{ t('ui.sign_out_all_devices_2') }}
+      </button>
+    </section>
   </div>
 </template>

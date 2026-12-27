@@ -38,12 +38,21 @@ async function withdrawDeletion() {
 }
 </script>
 <template>
-  <section class="panel border-error/30 p-6" aria-labelledby="security-deletion-title">
-    <h2 id="security-deletion-title" class="section-title">{{ t('ui.close_account') }}</h2>
-    <p class="muted mt-2 text-xs">
-      {{ t('ui.deletion_requires_support_approval_you_can_withdraw_before_review_and') }}
-    </p>
-    <FormFeedback :error="error" :success="success" />
+  <section class="panel border-error/35 p-6" aria-labelledby="security-deletion-title">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h3 id="security-deletion-title" class="section-title text-error">
+          {{ t('ui.close_account') }}
+        </h3>
+        <p class="muted mt-1.5 text-xs leading-relaxed">
+          {{ t('ui.deletion_requires_support_approval_you_can_withdraw_before_review_and') }}
+        </p>
+      </div>
+      <span v-if="deletionRequest?.status === 'pending'" class="pill pill-warn">
+        {{ t('ui.deletion_request_awaiting_review') }}
+      </span>
+    </div>
+    <FormFeedback :error="error" :success="success" class="mt-4" />
     <div v-if="!deletionLoaded" class="mt-4">
       <p class="muted text-sm">
         {{
@@ -52,23 +61,38 @@ async function withdrawDeletion() {
             : t('ui.unable_to_load_deletion_requests_try_again')
         }}
       </p>
-      <button type="button" v-if="!busy" class="btn btn-outline mt-3" @click="run(loadDeletion)">
+      <button
+        type="button"
+        v-if="!busy"
+        class="btn btn-outline btn-sm mt-3"
+        @click="run(loadDeletion)"
+      >
         {{ t('ui.try_again') }}
       </button>
     </div>
     <div
       v-else-if="deletionRequest?.status === 'pending'"
-      class="mt-4 rounded-xl bg-warning-soft p-4"
+      class="mt-4 rounded-xl border border-warning/35 bg-warning-soft p-4"
     >
-      <p class="text-sm font-medium">{{ t('ui.deletion_request_awaiting_review') }}</p>
-      <p class="muted mt-2 text-xs">
+      <p class="text-sm font-semibold">{{ t('ui.deletion_request_awaiting_review') }}</p>
+      <p class="muted mt-1.5 text-xs tabular-nums">
         {{ t('ui.requested_on_0', { 0: displayDate(deletionRequest.created_at) }) }}
       </p>
-      <div class="mt-4 flex flex-wrap gap-3">
-        <button type="button" class="btn btn-outline" :disabled="busy" @click="withdrawDeletion">
+      <div class="mt-4 flex flex-wrap gap-2.5">
+        <button
+          type="button"
+          class="btn btn-outline btn-sm"
+          :disabled="busy"
+          @click="withdrawDeletion"
+        >
           {{ t('ui.withdraw_deletion_request') }}
         </button>
-        <button type="button" class="btn btn-ghost" :disabled="busy" @click="run(loadDeletion)">
+        <button
+          type="button"
+          class="btn btn-ghost btn-sm"
+          :disabled="busy"
+          @click="run(loadDeletion)"
+        >
           {{ t('ui.refresh_status') }}
         </button>
       </div>
@@ -82,7 +106,7 @@ async function withdrawDeletion() {
         <p class="muted mt-2 whitespace-pre-wrap break-words">
           {{ deletionRequest.rejection_reason }}
         </p>
-        <p class="muted mt-2 text-xs">
+        <p class="muted mt-2 text-xs tabular-nums">
           {{ t('ui.reviewed_on_0', { 0: displayDate(deletionRequest.reviewed_at || undefined) }) }}
         </p>
       </div>
@@ -90,7 +114,7 @@ async function withdrawDeletion() {
         {{ t('ui.the_deletion_request_has_been_withdrawn') }}
       </p>
       <form class="mt-4 flex flex-wrap items-end gap-3" @submit.prevent="requestDeletion">
-        <label class="field grow"
+        <label class="field grow sm:max-w-sm"
           >{{ t('ui.enter_your_uid_to_confirm')
           }}<input
             v-model.trim="deleteUID"
@@ -100,7 +124,7 @@ async function withdrawDeletion() {
             maxlength="12" /></label
         ><button
           type="submit"
-          class="btn btn-outline h-12 text-error"
+          class="btn btn-outline h-12 border-error/40 text-error"
           :disabled="busy || deleteUID !== user?.uid"
         >
           {{ t('ui.request_account_deletion') }}

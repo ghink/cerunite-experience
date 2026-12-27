@@ -1,3 +1,4 @@
+<!-- Lucian UX/UI Prompt #403 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#403 -->
 <script setup lang="ts">
 import type { CaptchaProof, MessageDeliveryAvailability, PublicConfig } from '@cerunite/sdk/api'
 /** 绑定账号标识符，该标识符由页面在步骤间保留 */
@@ -15,6 +16,8 @@ const { request, preserve, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
 const choice = ref<PublicConfig['login_preference']>()
 const submitted = ref(false)
+const showPassword = ref(false)
+const shaking = ref(false)
 const page = useAttemptGuard(() => binding.value)
 const identifierField = ref<{ focus: () => void } | null>(null)
 const passwordField = ref<HTMLInputElement>()
@@ -41,6 +44,7 @@ watch(
   binding,
   () => {
     choice.value = undefined
+    showPassword.value = false
   },
   { flush: 'sync' },
 )
@@ -60,6 +64,9 @@ watch(
   },
   { flush: 'sync' },
 )
+watch(method, () => {
+  showPassword.value = false
+})
 
 /** 仅对配置了投递路由的标识符请求代码 */
 function sendCode() {
@@ -110,7 +117,13 @@ async function submit() {
           if (result && (current() || (result.user && page.current(owner))))
             await props.complete(result)
         } catch (failure) {
-          if (current()) noteAlternative(failure)
+          if (current()) {
+            noteAlternative(failure)
+            shaking.value = false
+            void nextTick(() => {
+              shaking.value = true
+            })
+          }
           throw failure
         } finally {
           submitted.value = false
@@ -131,20 +144,48 @@ function focusIdentifier() {
   identifierField.value?.focus()
 }
 
-/** 切换表单后，将焦点移到下一项需要填写或操作的控件 */
-async function switchMethod() {
-  method.value = method.value === 'password' ? 'code' : 'password'
+/** 切换到指定的登录模式并聚焦下一项控件 */
+async function selectMethod(nextMethod: PublicConfig['login_preference']) {
+  if (method.value === nextMethod) return
+  method.value = nextMethod
   await nextTick()
   if (method.value === 'code' && canSendCode.value) codeField.value?.focusRequest()
   else if (method.value === 'password' && identifier.value) passwordField.value?.focus()
   else focusIdentifier()
 }
+
+/** 切换表单后，将焦点移到下一项需要填写或操作的控件 */
+async function switchMethod() {
+  await selectMethod(method.value === 'password' ? 'code' : 'password')
+}
 /** 说明如何将焦点移动到账号标识符上 */
 defineExpose({ focusIdentifier })
 </script>
 <template>
-  <fieldset class="min-w-0" :disabled="submitted">
-    <form class="space-y-5" @submit.prevent="submit">
+  <fieldset class="ux u403 min-w-0" :disabled="submitted">
+    <div v-if="codeAvailable" class="mode-tabs" role="tablist" :aria-label="t('ui.sign_in')">
+      <button
+        type="button"
+        role="tab"
+        class="mode-tab"
+        :class="{ active: method === 'password' }"
+        :aria-selected="method === 'password'"
+        @click="selectMethod('password')"
+      >
+        {{ t('ui.password_sign_in_tab') }}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="mode-tab"
+        :class="{ active: method === 'code' }"
+        :aria-selected="method === 'code'"
+        @click="selectMethod('code')"
+      >
+        {{ t('ui.code_or_link_sign_in_tab') }}
+      </button>
+    </div>
+    <form class="space-y-4" @submit.prevent="submit">
       <IdentifierInput
         ref="identifierField"
         v-model="identifier"
@@ -164,29 +205,54 @@ defineExpose({ focusIdentifier })
         @send="sendCode"
       />
       <label v-else class="field"
-        >{{ t('ui.password')
-        }}<input
-          ref="passwordField"
-          v-model="password"
-          type="password"
-          class="input"
-          autocomplete="current-password"
-          minlength="1"
-          maxlength="128"
-          required
-          :placeholder="t('ui.enter_your_password')"
-      /></label>
+        >{{ t('ui.password') }}
+        <div
+          class="u403-pw-wrap"
+          :class="{ 'is-shake': shaking, 'is-err': !!error }"
+          @animationend="shaking = false"
+        >
+          <input
+            ref="passwordField"
+            v-model="password"
+            :type="showPassword ? 'text' : 'password'"
+            class="input pr-12"
+            autocomplete="current-password"
+            minlength="1"
+            maxlength="128"
+            required
+            :placeholder="t('ui.enter_your_password')"
+          />
+          <button
+            type="button"
+            class="u403-eye"
+            :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
+            :aria-pressed="showPassword"
+            @click="showPassword = !showPassword"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <g class="lid">
+                <path d="M2 10s3-5.2 8-5.2S18 10 18 10s-3 5.2-8 5.2S2 10 2 10z" />
+                <circle cx="10" cy="10" r="2.4" />
+              </g>
+              <g class="lash">
+                <path d="M3 10.4c2 2.4 4.4 3.4 7 3.4s5-1 7-3.4M6 13l-1 1.6M10 14v1.8M14 13l1 1.6" />
+              </g>
+            </svg>
+          </button>
+        </div>
+      </label>
       <FormFeedback :error="error" />
       <EntryAlternative :page="alternative" />
       <div
         v-if="codeAvailable || method === 'password'"
-        class="flex flex-wrap items-center justify-between gap-3 text-sm"
+        class="flex flex-wrap items-center justify-between gap-3 text-xs"
       >
         <button
           v-if="codeAvailable"
           type="button"
           data-login-switch
-          class="text-primary hover:underline"
+          class="sr-only"
+          tabindex="-1"
           @click="switchMethod"
         >
           {{ method === 'password' ? t('ui.switch_to_code') : t('ui.switch_to_password') }}
@@ -194,7 +260,7 @@ defineExpose({ focusIdentifier })
         <NuxtLink
           v-if="method === 'password'"
           :to="{ path: '/reset', query: preserve }"
-          class="ml-auto text-xs text-primary hover:underline"
+          class="ml-auto font-medium text-primary hover:underline"
           >{{ t('ui.forgot_password') }}</NuxtLink
         >
       </div>
@@ -202,3 +268,108 @@ defineExpose({ focusIdentifier })
     </form>
   </fieldset>
 </template>
+<style scoped>
+.mode-tabs {
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--color-base-300);
+  margin-bottom: 20px;
+}
+.mode-tab {
+  position: relative;
+  padding: 0 0 11px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ui-muted);
+  transition: color 0.18s var(--ux-ease);
+}
+.mode-tab:hover {
+  color: var(--color-base-content);
+}
+.mode-tab.active {
+  color: var(--color-base-content);
+  font-weight: 660;
+}
+.mode-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-primary);
+}
+.u403-pw-wrap {
+  position: relative;
+}
+.u403-pw-wrap.is-shake {
+  animation: u403-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes u403-shake {
+  15% {
+    transform: translateX(-7px);
+  }
+  35% {
+    transform: translateX(6px);
+  }
+  55% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+.u403-eye {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--ui-muted);
+  transition:
+    color 0.2s,
+    background-color 0.2s;
+}
+.u403-eye:hover {
+  color: var(--color-base-content);
+  background: var(--color-base-200);
+}
+.u403-eye svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.u403-eye .lid {
+  transform-origin: 10px 10px;
+  transform: scaleY(0.1);
+  transition: transform 0.45s var(--ux-spring);
+}
+.u403-eye .lash {
+  opacity: 1;
+  transition:
+    opacity 0.2s,
+    transform 0.4s var(--ux-spring);
+  transform-origin: 10px 10px;
+}
+.u403-eye[aria-pressed='true'] .lid {
+  transform: none;
+}
+.u403-eye[aria-pressed='true'] .lash {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+</style>

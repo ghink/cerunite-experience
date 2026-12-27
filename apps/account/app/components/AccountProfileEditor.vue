@@ -14,6 +14,19 @@ const { data: publicConfig } = usePublicConfig()
 const avatarFile = ref<HTMLInputElement | null>(null)
 const committedAvatar = ref<string>()
 const refreshNeeded = ref(false)
+const uidCopied = ref('')
+
+/** 复制 12 位账号 UID */
+async function copyUID() {
+  const uid = user.value?.uid
+  if (!uid) return
+  try {
+    await navigator.clipboard.writeText(uid)
+    uidCopied.value = t('ui.copied')
+  } catch {
+    uidCopied.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
+  }
+}
 
 /** 验证编辑器是否仍属于原始登录账号 */
 function ownsProfile() {
@@ -218,7 +231,8 @@ async function rebase() {
       eyebrow="YOUR PROFILE"
       :title="t('ui.profile')"
       :description="t('ui.manage_your_display_information_and_sign_in_username')"
-    /><FormFeedback :error="error" :success="success" class="mb-5" />
+    />
+    <FormFeedback :error="error" :success="success" class="mb-5" />
     <div
       v-if="refreshNeeded && user?.uid === accountUID"
       class="panel mb-5 flex flex-wrap items-center gap-3 p-4"
@@ -234,17 +248,52 @@ async function rebase() {
       :busy="busy"
       @rebase="rebase"
     />
+
     <section class="panel mb-6 flex flex-wrap items-center gap-5 p-6">
-      <AccountAvatar :src="avatarURL" :name="user?.display_name" class="h-20 w-20 text-2xl" />
-      <div class="min-w-0">
-        <h2 class="section-title">{{ t('ui.avatar') }}</h2>
+      <div class="relative shrink-0">
+        <AccountAvatar :src="avatarURL" :name="user?.display_name" class="h-20 w-20 text-2xl" />
+        <button
+          v-if="publicConfig?.avatar_upload_enabled"
+          type="button"
+          class="absolute -bottom-1 -right-1 grid h-8 w-8 place-items-center rounded-full border border-base-300 bg-base-100 text-primary shadow-sm transition hover:bg-base-200"
+          :aria-label="t('ui.upload_avatar')"
+          :disabled="busy"
+          @click="avatarFile?.click()"
+        >
+          <AppIcon name="camera" :size="15" />
+        </button>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="section-title">{{ user?.display_name || t('ui.avatar') }}</h2>
+          <span v-if="user?.username" class="pill-muted mono" translate="no"
+            >@{{ user.username }}</span
+          >
+        </div>
+        <div class="muted mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <span class="mono" translate="no">UID {{ user?.uid }}</span>
+          <button
+            v-if="user?.uid"
+            type="button"
+            class="btn btn-outline btn-xs h-6 min-h-6 px-2 text-[11px]"
+            @click="copyUID"
+          >
+            {{ t('ui.copy') }}
+          </button>
+          <span v-if="uidCopied" role="status" class="text-primary">{{ uidCopied }}</span>
+          <span v-if="user?.created_at" aria-hidden="true">·</span>
+          <span v-if="user?.created_at">{{
+            t('ui.joined') + ' ' + displayDate(user.created_at)
+          }}</span>
+        </div>
         <p class="muted mt-2 text-xs">
-          {{ t('ui.choose_an_image_up_to_5_mb_it_will_be') }}
+          {{
+            publicConfig?.avatar_upload_enabled
+              ? t('ui.choose_an_image_up_to_5_mb_it_will_be')
+              : t('ui.avatar_uploads_are_not_available_yet')
+          }}
         </p>
-        <p v-if="!publicConfig?.avatar_upload_enabled" class="muted mt-2 text-xs">
-          {{ t('ui.avatar_uploads_are_not_available_yet') }}
-        </p>
-        <div class="mt-4 flex flex-wrap gap-2">
+        <div class="mt-3.5 flex flex-wrap gap-2">
           <input
             ref="avatarFile"
             type="file"
@@ -253,17 +302,19 @@ async function rebase() {
             :aria-label="t('ui.choose_an_avatar')"
             :disabled="busy || !publicConfig?.avatar_upload_enabled"
             @change="uploadAvatar"
-          /><button
+          />
+          <button
             type="button"
-            class="btn btn-sm"
+            class="btn btn-outline btn-sm"
             :disabled="busy || !publicConfig?.avatar_upload_enabled"
             @click="avatarFile?.click()"
           >
-            {{ busy ? t('ui.processing') : t('ui.upload_avatar') }}</button
-          ><button
+            {{ busy ? t('ui.processing') : t('ui.upload_avatar') }}
+          </button>
+          <button
             type="button"
             v-if="avatarURL"
-            class="btn btn-sm"
+            class="btn btn-ghost btn-sm text-error"
             :disabled="busy"
             @click="removeAvatar"
           >
@@ -272,8 +323,15 @@ async function rebase() {
         </div>
       </div>
     </section>
-    <form class="panel p-6" @submit.prevent="save">
-      <fieldset :disabled="usernameSave !== 'idle'" class="min-w-0 space-y-5">
+
+    <form class="panel overflow-hidden" @submit.prevent="save">
+      <div class="panel-head">
+        <h2 class="section-title">{{ t('ui.basic_information') }}</h2>
+        <span v-if="formDraft.dirty.value" class="pill pill-warn">{{
+          t('ui.unsaved_changes_badge')
+        }}</span>
+      </div>
+      <fieldset :disabled="usernameSave !== 'idle'" class="min-w-0 space-y-5 p-6">
         <div class="field-grid grid gap-5 sm:grid-cols-2">
           <label class="field"
             >{{ t('ui.nickname')
@@ -289,7 +347,7 @@ async function rebase() {
             }}<input
               v-model.trim="username"
               name="username"
-              class="input"
+              class="input mono"
               maxlength="128"
               pattern="[A-Za-z_][A-Za-z0-9_]{0,127}"
             /><small>{{
@@ -297,30 +355,34 @@ async function rebase() {
             }}</small></label
           >
         </div>
-        <label class="field"
-          >{{ t('ui.notification_language')
-          }}<select v-model="notificationLocale" class="select">
-            <option value="">{{ t('ui.use_site_default') }}</option>
-            <option value="zh-CN">{{ t('ui.simplified_chinese') }}</option>
-            <option value="en">English</option>
-            <option
-              v-if="notificationLocale && !['zh-CN', 'en'].includes(notificationLocale)"
-              :value="notificationLocale"
-            >
-              {{ notificationLocale }}
-            </option></select
-          ><small>{{
-            t('ui.choose_a_language_for_account_notifications_change_the_page_language')
-          }}</small></label
-        >
+        <div class="border-t border-base-300 pt-5">
+          <label class="field sm:max-w-md"
+            >{{ t('ui.notification_language')
+            }}<select v-model="notificationLocale" class="select">
+              <option value="">{{ t('ui.use_site_default') }}</option>
+              <option value="zh-CN">{{ t('ui.simplified_chinese') }}</option>
+              <option value="en">English</option>
+              <option
+                v-if="notificationLocale && !['zh-CN', 'en'].includes(notificationLocale)"
+                :value="notificationLocale"
+              >
+                {{ notificationLocale }}
+              </option></select
+            ><small>{{
+              t('ui.choose_a_language_for_account_notifications_change_the_page_language')
+            }}</small></label
+          >
+        </div>
         <ProfileFields v-model="profile" />
-        <button
-          type="submit"
-          class="btn btn-primary"
-          :disabled="busy || competing || !formDraft.dirty.value"
-        >
-          {{ t('ui.save_profile') }}
-        </button>
+        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-base-300 pt-5">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="busy || competing || !formDraft.dirty.value"
+          >
+            {{ t('ui.save_profile') }}
+          </button>
+        </div>
       </fieldset>
     </form>
   </div>

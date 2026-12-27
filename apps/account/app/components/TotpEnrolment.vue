@@ -13,9 +13,24 @@ const { code, notice } = entry
 const enrolment = ref<ApiResponses['postAccountTotpBegin'] | null>(null)
 const qr = ref('')
 const needsNewCode = ref(false)
+const secretCopyStatus = ref('')
+const secretCopyFailed = ref(false)
 let owner = ''
 const beginControl = ref<HTMLButtonElement | null>(null)
 const unavailable = computed(() => props.recovery.unavailable.value)
+
+/** 复制 TOTP 手动配置密钥 */
+async function copySecret() {
+  if (!enrolment.value?.secret) return
+  try {
+    await navigator.clipboard.writeText(enrolment.value.secret)
+    secretCopyFailed.value = false
+    secretCopyStatus.value = t('ui.copied')
+  } catch {
+    secretCopyFailed.value = true
+    secretCopyStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
+  }
+}
 
 /** 读取拥有待处理注册的浏览器会话的标识符 */
 async function currentSession() {
@@ -34,6 +49,8 @@ async function issue() {
   qr.value = image
   enrolment.value = issued
   needsNewCode.value = false
+  secretCopyStatus.value = ''
+  secretCopyFailed.value = false
 }
 
 /** 取消待处理的注册及其输入的代码 */
@@ -42,6 +59,8 @@ function cancel() {
   qr.value = ''
   owner = ''
   needsNewCode.value = false
+  secretCopyStatus.value = ''
+  secretCopyFailed.value = false
   entry.clear()
 }
 
@@ -112,43 +131,59 @@ async function confirm() {
 </script>
 <template>
   <div>
-    <div v-if="enrolment" class="mt-6 rounded-xl bg-base-200 p-5">
-      <h3 class="text-sm font-semibold">
+    <div v-if="enrolment" class="mt-5 rounded-xl border border-base-300 bg-base-200/70 p-5">
+      <h4 class="text-sm font-semibold">
         {{ t('ui.1_scan_the_qr_code_with_your_authenticator') }}
-      </h3>
+      </h4>
       <div class="my-4 flex flex-wrap items-center gap-5">
         <img
           :src="qr"
-          width="180"
-          height="180"
+          width="172"
+          height="172"
+          class="rounded-xl border border-base-300 bg-white p-1.5"
           :alt="t('ui.qr_code_to_add_0_two_factor_authentication', { 0: brand })"
         />
-        <div class="max-w-sm">
+        <div class="min-w-0 max-w-sm flex-1">
           <p class="muted text-xs leading-relaxed">
             {{ t('ui.cannot_scan_enter_this_key_in_your_authenticator_manually_never') }}
           </p>
-          <code
-            class="mt-3 block break-all rounded-lg border border-base-300 bg-base-100 p-3 text-xs"
-            >{{ enrolment.secret }}</code
+          <div class="mt-3 flex items-center gap-2">
+            <code
+              class="mono block min-w-0 flex-1 break-all rounded-lg border border-base-300 bg-base-100 p-2.5 text-xs"
+              translate="no"
+              >{{ enrolment.secret }}</code
+            >
+            <button type="button" class="btn btn-outline btn-sm shrink-0" @click="copySecret">
+              <AppIcon name="copy" :size="15" />
+              {{ t('ui.copy') }}
+            </button>
+          </div>
+          <p
+            v-if="secretCopyStatus"
+            role="status"
+            class="mt-1.5 text-xs"
+            :class="secretCopyFailed ? 'text-error' : 'text-primary'"
           >
+            {{ secretCopyStatus }}
+          </p>
         </div>
       </div>
       <button
         type="button"
-        class="btn btn-link mb-3"
+        class="btn btn-link btn-xs mb-3 px-0"
         :disabled="busy || unavailable"
         @click="begin"
       >
         {{ t('ui.generate_new_totp_qr') }}
       </button>
-      <h3 class="mb-4 text-sm font-semibold">
+      <h4 class="mb-3 text-sm font-semibold">
         {{ t('ui.2_enter_the_code_from_your_authenticator') }}
-      </h3>
+      </h4>
       <form class="flex flex-wrap gap-3" @submit.prevent="confirm">
         <input
           :ref="entry.input"
           v-model.trim="code"
-          class="input max-w-56"
+          class="input mono max-w-56"
           autocomplete="one-time-code"
           inputmode="numeric"
           :placeholder="t('ui.6_digit_authenticator_code')"
@@ -172,7 +207,7 @@ async function confirm() {
       type="button"
       v-if="!user?.totp_enabled && !enrolment"
       ref="beginControl"
-      class="btn btn-outline mt-6 border-base-300 text-primary"
+      class="btn btn-outline btn-sm mt-5 text-primary"
       :disabled="busy || unavailable"
       @click="begin"
     >
