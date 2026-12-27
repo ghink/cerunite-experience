@@ -44,6 +44,8 @@ const title = computed(
       v-if="logo && !failed"
       :src="logo"
       alt=""
+      width="48"
+      height="48"
       referrerpolicy="no-referrer"
       class="h-12 w-12 shrink-0 rounded-xl object-contain"
       @error="failed = true"

@@ -23,6 +23,8 @@ watch(logo, () => {
       v-if="logo && !failed"
       :src="logo"
       alt=""
+      width="176"
+      height="42"
       class="block h-[42px] w-auto min-w-0 max-w-full object-contain object-center"
       referrerpolicy="no-referrer"
       @error="failed = true" /><span v-else class="brand-mark" :class="{ light }"

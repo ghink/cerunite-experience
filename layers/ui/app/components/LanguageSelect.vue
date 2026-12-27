@@ -49,7 +49,7 @@ function select(value: Locale) {
         v-if="open"
         :id="optionsID"
         role="dialog"
-        class="absolute right-0 top-full z-50 mt-2 min-w-40 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-lg"
+        class="absolute right-0 top-full z-50 mt-2 min-w-40 rounded-xl border border-base-300 bg-base-100 p-1.5 text-base-content shadow-lg"
         :aria-label="t('ui.language')"
       >
         <button

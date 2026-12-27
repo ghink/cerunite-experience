@@ -1,6 +1,14 @@
 <script setup lang="ts">
 const { t } = useLocale()
-const { name: brand, tagline } = useBranding()
+const { branding, name: brand, tagline } = useBranding()
+const { resolved } = useTheme()
+const hasCustomLogo = computed(() =>
+  Boolean(
+    resolved.value === 'dark'
+      ? branding.value.brand_logo_light_url || branding.value.brand_logo_url
+      : branding.value.brand_logo_url,
+  ),
+)
 const { user, logout } = useAccount()
 const route = useRoute()
 const currentPath = computed(() => route.path.replace(/\/$/, '') || '/')
@@ -101,16 +109,16 @@ function signOut() {
       <div class="flex items-center justify-between gap-2">
         <div class="flex min-w-0 items-center gap-2.5">
           <BrandMark />
-          <div class="min-w-0">
+          <div v-if="!hasCustomLogo" class="min-w-0">
             <p class="truncate text-sm font-bold tracking-tight" translate="no">{{ brand }}</p>
-            <p class="muted truncate text-[11px]">
+            <p class="muted truncate text-xs">
               {{ tagline || (admin ? t('ui.administration') : t('ui.your_identity_connected')) }}
             </p>
           </div>
         </div>
         <button
           type="button"
-          class="btn btn-ghost btn-square btn-sm lg:hidden"
+          class="btn btn-ghost btn-square lg:hidden"
           :aria-label="t('ui.close')"
           @click="drawer.close"
         >
@@ -120,13 +128,14 @@ function signOut() {
 
       <div class="mt-8 flex-1">
         <p class="eyebrow mb-2.5 px-3.5">{{ t('ui.my_account') }}</p>
-        <nav :aria-label="t('ui.main_navigation')" class="space-y-1">
+        <nav :aria-label="t('ui.my_account')" class="space-y-1">
           <NuxtLink
             v-for="link in corePersonalLinks"
             :key="link.to"
             :to="link.to"
             class="nav-item"
             :class="{ active: active(link.to) }"
+            :aria-current="active(link.to) ? 'page' : undefined"
             @click="drawer.close"
           >
             <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
@@ -142,6 +151,7 @@ function signOut() {
             :to="link.to"
             class="nav-item"
             :class="{ active: active(link.to) }"
+            :aria-current="active(link.to) ? 'page' : undefined"
             @click="drawer.close"
           >
             <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
@@ -158,6 +168,7 @@ function signOut() {
               :to="link.to"
               class="nav-item"
               :class="{ active: active(link.to) }"
+              :aria-current="active(link.to) ? 'page' : undefined"
               @click="drawer.close"
             >
               <AppIcon :name="link.icon" :size="18" /><span>{{ link.label }}</span>
@@ -166,9 +177,8 @@ function signOut() {
         </template>
       </div>
 
-      <div class="mt-auto space-y-4 pt-5">
+      <div v-if="user?.admin && !admin" class="mt-auto pt-5">
         <NuxtLink
-          v-if="user?.admin && !admin"
           to="/admin"
           class="flex items-center justify-between rounded-xl border border-base-300 bg-base-200/70 px-3.5 py-2.5 text-xs font-semibold text-base-content transition hover:border-primary/40 hover:text-primary"
           @click="drawer.close"
@@ -176,10 +186,6 @@ function signOut() {
           <span>{{ t('ui.administration') }}</span>
           <AppIcon name="arrow" :size="14" />
         </NuxtLink>
-        <div class="flex items-center justify-between border-t border-base-300 pt-3 lg:hidden">
-          <ThemeSelect />
-          <LanguageSelect />
-        </div>
       </div>
     </aside>
     <div class="workspace min-w-0 lg:ml-[252px]" :inert="drawer.modal.value">
@@ -204,15 +210,16 @@ function signOut() {
             {{ currentLabel }}
           </span>
         </div>
-        <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <div class="hidden items-center gap-1.5 sm:flex">
+        <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2.5">
+          <div class="flex items-center gap-0.5 sm:gap-1.5">
             <ThemeSelect />
             <LanguageSelect />
           </div>
           <div class="hidden h-6 w-px bg-base-300 sm:block" />
           <NuxtLink
             to="/profile"
-            class="flex items-center gap-2.5 rounded-xl px-1.5 py-1 transition hover:bg-base-200"
+            :aria-label="t('ui.profile')"
+            class="flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-xl px-1.5 py-1 transition hover:bg-base-200 sm:min-w-0 sm:px-2"
           >
             <AccountAvatar
               :src="user?.avatar_url"
@@ -225,7 +232,7 @@ function signOut() {
           </NuxtLink>
           <button
             type="button"
-            class="btn btn-ghost btn-square btn-sm"
+            class="btn btn-ghost btn-square sm:btn-sm"
             :aria-label="t('ui.sign_out')"
             :disabled="endingSession"
             @click="signOut"
@@ -236,7 +243,8 @@ function signOut() {
       </header>
       <main
         id="main-content"
-        class="mx-auto w-full max-w-[1120px] flex-1 px-4 py-7 sm:px-9 lg:px-12 lg:py-10"
+        class="mx-auto w-full flex-1 px-4 py-7 sm:px-9 lg:px-12 lg:py-10"
+        :class="admin ? 'max-w-[1280px]' : 'max-w-[1120px]'"
       >
         <FormFeedback :error="error" class="mb-4" />
         <div
@@ -248,7 +256,7 @@ function signOut() {
           }}</span>
           <button
             type="button"
-            class="btn btn-ghost btn-xs"
+            class="btn btn-ghost min-h-10 sm:btn-xs sm:min-h-0"
             :disabled="endingSession"
             @click="leaveManagement"
           >
@@ -258,7 +266,8 @@ function signOut() {
         <div class="reveal"><slot /></div>
       </main>
       <footer
-        class="mx-auto flex w-full max-w-[1120px] flex-wrap justify-between gap-3 px-4 pb-7 pt-2 text-xs text-muted sm:px-9 lg:px-12"
+        class="mx-auto flex w-full flex-wrap justify-between gap-3 px-4 pb-7 pt-2 text-xs text-muted sm:px-9 lg:px-12"
+        :class="admin ? 'max-w-[1280px]' : 'max-w-[1120px]'"
       >
         <span>{{ t('ui.powered_by_cerunite') }}</span>
       </footer>

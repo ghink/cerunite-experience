@@ -2,20 +2,22 @@
 const { t } = useLocale()
 </script>
 <template>
-  <div class="auth-split">
-    <div class="hidden lg:block">
-      <AuthGridBeamPanel />
-    </div>
-    <div class="lg:hidden">
-      <AuthGridBeamPanel compact />
+  <div class="auth-split relative">
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-base-100 focus:px-4 focus:py-2 focus:text-sm focus:text-base-content focus:shadow-lg"
+    >
+      {{ t('ui.skip_to_main_content') }}
+    </a>
+    <AuthGridBeamPanel />
+    <div class="auth-utility-bar">
+      <ThemeSelect />
+      <LanguageSelect />
     </div>
     <div class="auth-stage-shell">
-      <header class="hidden items-center justify-end gap-2 px-8 py-5 lg:flex">
-        <ThemeSelect />
-        <LanguageSelect />
-      </header>
       <main
-        class="flex flex-1 items-center justify-center px-5 py-7 sm:px-10 lg:px-12 lg:pb-14 lg:pt-2"
+        id="main-content"
+        class="flex flex-1 items-center justify-center px-5 py-7 sm:px-10 lg:px-12 lg:py-16"
       >
         <section class="w-full max-w-[408px]">
           <slot />
@@ -36,6 +38,23 @@ const { t } = useLocale()
   background: var(--color-base-100);
   overflow-x: clip;
 }
+.auth-utility-bar {
+  position: absolute;
+  top: 15px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(226, 247, 247, 0.92);
+}
+.auth-utility-bar :deep(.btn-ghost) {
+  color: inherit;
+}
+.auth-utility-bar :deep(.btn-ghost:hover) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
 .auth-stage-shell {
   display: flex;
   flex: 1;
@@ -47,6 +66,15 @@ const { t } = useLocale()
   .auth-split {
     display: grid;
     grid-template-columns: 44% 56%;
+  }
+  .auth-utility-bar {
+    top: 20px;
+    right: 32px;
+    color: var(--color-base-content);
+  }
+  .auth-utility-bar :deep(.btn-ghost:hover) {
+    background: var(--color-base-200);
+    color: var(--color-base-content);
   }
 }
 </style>

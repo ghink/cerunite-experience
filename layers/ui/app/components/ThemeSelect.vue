@@ -41,7 +41,7 @@ function select(value: ThemePreference) {
         v-if="open"
         :id="optionsID"
         role="dialog"
-        class="absolute right-0 top-full z-50 mt-2 min-w-44 rounded-xl border border-base-300 bg-base-100 p-1.5 shadow-lg"
+        class="absolute right-0 top-full z-50 mt-2 min-w-44 rounded-xl border border-base-300 bg-base-100 p-1.5 text-base-content shadow-lg"
         :aria-label="t('ui.appearance')"
       >
         <button
@@ -65,8 +65,8 @@ function select(value: ThemePreference) {
 .appearance-menu-enter-active,
 .appearance-menu-leave-active {
   transition:
-    opacity 140ms ease,
-    transform 140ms ease;
+    opacity 150ms var(--ease-out),
+    transform 160ms var(--ease-out);
   transform-origin: top right;
 }
 .appearance-menu-leave-active {
@@ -75,6 +75,16 @@ function select(value: ThemePreference) {
 .appearance-menu-enter-from,
 .appearance-menu-leave-to {
   opacity: 0;
-  transform: translateY(-5px) scale(0.985);
+  transform: translateY(-5px) scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .appearance-menu-enter-active,
+  .appearance-menu-leave-active {
+    transition: none;
+  }
+  .appearance-menu-enter-from,
+  .appearance-menu-leave-to {
+    transform: none;
+  }
 }
 </style>

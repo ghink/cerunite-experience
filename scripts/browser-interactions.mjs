@@ -843,23 +843,26 @@ async function preferredSignInJourney() {
 }
 
 /** 检查横向品牌标志的实际宽度、链接名称以及是否出现重复文字 */
-async function checkBrandLogo(centred = false) {
+async function checkBrandLogo(split = false) {
   const selector = `document.querySelector('a[aria-label] img[src$="fixture-logo.svg"]')`
   await until(`${selector}?.naturalWidth > 0`)
-  const [width, text, name, centreOffset] = await evaluate(
+  const [width, height, text, name, total] = await evaluate(
     `(() => {
       const img=${selector}
       const link=img.closest('a')
-      const bounds=img.getBoundingClientRect(), form=img.closest('main')?.querySelector('form')?.getBoundingClientRect()
-      return [bounds.width,link.textContent.trim(),link.getAttribute('aria-label'),
-        form ? (bounds.left + bounds.right - form.left - form.right) / 2 : null]
+      const bounds=img.getBoundingClientRect()
+      return [
+        bounds.width,
+        bounds.height,
+        link.textContent.trim(),
+        link.getAttribute('aria-label'),
+        document.querySelectorAll('a[href="/"] img[src$="fixture-logo.svg"]').length,
+      ]
     })()`,
   )
   assert.ok(width > 100)
-  if (centred) {
-    assert.notEqual(centreOffset, null)
-    assert.ok(Math.abs(centreOffset) <= 1, `Logo offset: ${centreOffset}px`)
-  }
+  assert.ok(height > 0)
+  if (split) assert.equal(total, 1)
   assert.equal(text, '')
   assert.ok(name)
 }
@@ -1661,7 +1664,7 @@ async function auditLogReading() {
 
 /** 检查授权页的品牌展示，并在同一个授权请求内切换系统和手动主题 */
 async function checkConsentBranding(applicationName) {
-  assert.equal(await evaluate(`document.querySelectorAll('main a[href="/"] img').length`), 1)
+  assert.equal(await evaluate(`document.querySelectorAll('a[href="/"] img').length`), 1)
   const content = await evaluate("document.querySelector('main').innerText")
   assert.equal(content.split(applicationName).length - 1, 1)
   const image = "document.querySelector('main h1 img')"
