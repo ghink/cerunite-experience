@@ -1368,5 +1368,11 @@
   "ui.password_strength_weak": "Password strength: Weak",
   "ui.password_strength_fair": "Password strength: Fair",
   "ui.password_strength_good": "Password strength: Good",
-  "ui.password_strength_strong": "Password strength: Strong"
+  "ui.password_strength_strong": "Password strength: Strong",
+  "ui.username_change_relogin_warning": "Changing your sign-in username signs out every device, including this one. You will need to sign in again.",
+  "ui.select_all_other_devices": "Select all other devices",
+  "ui.select_device_for_sign_out": "Select device {0}",
+  "ui.sign_out_selected_devices": "Sign out selected ({0})",
+  "ui.sign_out_selected_devices_confirm": "This signs out the {0} selected devices while keeping this device signed in.",
+  "ui.retry_failed_devices": "Retry failed ({0})"
 }

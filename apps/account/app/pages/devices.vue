@@ -17,6 +17,13 @@ const devices = usePagedQuery({
 const { items: sessions, start: load, page, total } = devices
 const currentSessions = computed(() => sessions.value.filter((session) => session.current))
 const otherSessions = computed(() => sessions.value.filter((session) => !session.current))
+const selectedIds = ref<string[]>([])
+const failedIds = ref<string[]>([])
+const allOthersSelected = computed(
+  () =>
+    otherSessions.value.length > 0 &&
+    otherSessions.value.every((session) => selectedIds.value.includes(session.id)),
+)
 const hasRegion = computed(() => sessions.value.some((session) => locationName(session.location)))
 const activePage = ref(true)
 /** 报告当前页面是否仍处于挂载状态 */
@@ -24,6 +31,30 @@ const isMounted = () => activePage.value
 onScopeDispose(() => {
   activePage.value = false
 })
+
+watch(otherSessions, (list) => {
+  const valid = new Set(list.map((session) => session.id))
+  selectedIds.value = selectedIds.value.filter((id) => valid.has(id))
+  failedIds.value = failedIds.value.filter((id) => valid.has(id))
+})
+
+/** 切换单台其他设备的勾选状态 */
+function toggleSelected(id: string) {
+  if (selectedIds.value.includes(id)) {
+    selectedIds.value = selectedIds.value.filter((item) => item !== id)
+  } else {
+    selectedIds.value = [...selectedIds.value, id]
+  }
+}
+
+/** 切换当前页全部其他设备的勾选状态 */
+function toggleSelectAll() {
+  if (allOthersSelected.value) {
+    selectedIds.value = []
+    return
+  }
+  selectedIds.value = otherSessions.value.map((session) => session.id)
+}
 const methods = useTranslated<Record<string, string>>(() => ({
   password: t('ui.password_2'),
   email_code: t('ui.verification_code_2'),
@@ -65,20 +96,23 @@ async function revoke(session: AccountSession) {
   }, t('ui.device_signed_out'))
 }
 
-/** 退出当前页除本机以外的其他设备 */
-async function revokeOthers() {
-  const targets = otherSessions.value
+/** 批量退出指定设备列表，保留失败项以便精准重试 */
+async function revokeBatch(
+  targets: AccountSession[],
+  dialog: { title: string; message: string; action: string },
+) {
   if (!targets.length) return
   const confirmed = await confirm({
-    title: t('ui.sign_out_other_devices'),
-    message: t('ui.sign_out_other_devices_confirm', { 0: targets.length }),
-    action: t('ui.sign_out_other_devices'),
+    title: dialog.title,
+    message: dialog.message,
+    action: dialog.action,
     danger: true,
   })
   if (!confirmed || !isMounted()) return
   await run(async () => {
     let succeeded = 0
-    const failed: unknown[] = []
+    const failedSessions: string[] = []
+    let firstFailure: unknown
     for (const session of targets) {
       if (!isMounted()) return
       try {
@@ -92,23 +126,55 @@ async function revokeOthers() {
         if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
           throw failure
         }
-        failed.push(failure)
+        if (!firstFailure) firstFailure = failure
+        failedSessions.push(session.id)
       }
     }
     if (!isMounted()) return
     const refreshed = await devices.refresh()
     if (!isMounted()) return
-    if (failed.length === targets.length) {
-      throw failed[0]
+    failedIds.value = failedSessions
+    selectedIds.value = failedSessions
+    if (failedSessions.length === targets.length) {
+      throw firstFailure
     }
-    if (failed.length > 0) {
+    if (failedSessions.length > 0) {
       error.value = t('ui.sign_out_other_devices_partial_failure', {
         0: succeeded,
-        1: failed.length,
+        1: failedSessions.length,
       })
       return
     }
     if (refreshed) success.value = t('ui.device_signed_out')
+  })
+}
+
+/** 退出当前页除本机以外的其他设备 */
+function revokeOthers() {
+  return revokeBatch(otherSessions.value, {
+    title: t('ui.sign_out_other_devices'),
+    message: t('ui.sign_out_other_devices_confirm', { 0: otherSessions.value.length }),
+    action: t('ui.sign_out_other_devices'),
+  })
+}
+
+/** 退出用户手动勾选的其他设备 */
+function revokeSelected() {
+  const targets = otherSessions.value.filter((session) => selectedIds.value.includes(session.id))
+  return revokeBatch(targets, {
+    title: t('ui.sign_out_other_devices'),
+    message: t('ui.sign_out_selected_devices_confirm', { 0: targets.length }),
+    action: t('ui.sign_out_selected_devices', { 0: targets.length }),
+  })
+}
+
+/** 仅重试上次批量退出中失败的设备 */
+function retryFailed() {
+  const targets = otherSessions.value.filter((session) => failedIds.value.includes(session.id))
+  return revokeBatch(targets, {
+    title: t('ui.sign_out_other_devices'),
+    message: t('ui.sign_out_selected_devices_confirm', { 0: targets.length }),
+    action: t('ui.retry_failed_devices', { 0: targets.length }),
   })
 }
 
@@ -118,6 +184,8 @@ async function revokeAll() {
     title: t('ui.sign_out_all_devices_2'),
     message: t('ui.this_signs_out_all_devices_including_this_one_and_revokes'),
     action: t('ui.sign_out_everywhere'),
+    phrase: t('ui.sign_out_everywhere'),
+    phraseLabel: t('ui.enter_the_following_text_to_confirm'),
     danger: true,
   })
   if (!confirmed) return
@@ -151,15 +219,34 @@ function deviceIcon(ua: string) {
       :title="t('ui.devices')"
       :description="t('ui.review_active_sessions_and_remove_devices_you_no_longer_use')"
     >
-      <button
-        v-if="otherSessions.length"
-        type="button"
-        class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
-        :disabled="busy"
-        @click="revokeOthers"
-      >
-        {{ t('ui.sign_out_other_devices') }}
-      </button>
+      <div v-if="otherSessions.length" class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="failedIds.length"
+          type="button"
+          class="btn btn-outline min-h-10 border-warning/50 text-warning sm:btn-sm sm:min-h-0"
+          :disabled="busy"
+          @click="retryFailed"
+        >
+          {{ t('ui.retry_failed_devices', { 0: failedIds.length }) }}
+        </button>
+        <button
+          v-if="selectedIds.length"
+          type="button"
+          class="btn btn-outline min-h-10 border-error/40 text-error sm:btn-sm sm:min-h-0"
+          :disabled="busy"
+          @click="revokeSelected"
+        >
+          {{ t('ui.sign_out_selected_devices', { 0: selectedIds.length }) }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
+          :disabled="busy"
+          @click="revokeOthers"
+        >
+          {{ t('ui.sign_out_other_devices') }}
+        </button>
+      </div>
     </PageHeading>
     <FormFeedback :error="error" :success="success" />
 
@@ -235,17 +322,37 @@ function deviceIcon(ua: string) {
           </button>
         </article>
 
-        <h2
+        <div
           v-if="otherSessions.length"
-          class="bg-base-200/50 px-6 py-2.5 text-xs font-semibold tracking-normal text-muted"
+          class="flex flex-wrap items-center justify-between gap-3 bg-base-200/50 px-6 py-2.5"
         >
-          {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
-        </h2>
+          <label class="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-muted">
+            <input
+              type="checkbox"
+              class="checkbox checkbox-sm"
+              :checked="allOthersSelected"
+              :aria-label="t('ui.select_all_other_devices')"
+              :disabled="busy"
+              @change="toggleSelectAll"
+            />
+            <h2 class="text-xs font-semibold tracking-normal text-muted">
+              {{ t('ui.other_active_sessions', { 0: otherSessions.length }) }}
+            </h2>
+          </label>
+        </div>
         <article
           v-for="session in otherSessions"
           :key="session.id"
           class="flex flex-wrap items-start gap-4 p-5 sm:px-6"
         >
+          <input
+            type="checkbox"
+            class="checkbox checkbox-sm mt-3 shrink-0"
+            :checked="selectedIds.includes(session.id)"
+            :aria-label="t('ui.select_device_for_sign_out', { 0: deviceName(session.user_agent) })"
+            :disabled="busy"
+            @change="toggleSelected(session.id)"
+          />
           <span
             class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-base-200 text-muted"
           >

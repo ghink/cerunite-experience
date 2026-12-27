@@ -1368,5 +1368,11 @@
   "ui.password_strength_weak": "密码强度：弱",
   "ui.password_strength_fair": "密码强度：一般",
   "ui.password_strength_good": "密码强度：良好",
-  "ui.password_strength_strong": "密码强度：强"
+  "ui.password_strength_strong": "密码强度：强",
+  "ui.username_change_relogin_warning": "修改登录用户名后，所有已登录设备（含本机）都会退出，需要使用新用户名重新登录。",
+  "ui.select_all_other_devices": "全选其他设备",
+  "ui.select_device_for_sign_out": "选择设备 {0}",
+  "ui.sign_out_selected_devices": "退出所选设备 ({0})",
+  "ui.sign_out_selected_devices_confirm": "将退出所选的 {0} 台设备，本机保持登录状态。",
+  "ui.retry_failed_devices": "重试失败项 ({0})"
 }

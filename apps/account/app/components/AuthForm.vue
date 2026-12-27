@@ -69,6 +69,16 @@ async function showUpdateNotice() {
 onMounted(() => watch(() => route.query.updated, showUpdateNotice, { immediate: true }))
 
 const emailLinkAvailable = computed(() => !!delivery.value?.email[props.mode])
+const codeLoginAvailable = computed(
+  () => !!delivery.value?.email.login || !!delivery.value?.sms.login,
+)
+const loginMethod = ref<'password' | 'code'>('password')
+const showEmailLink = computed(
+  () =>
+    emailLinkAvailable.value &&
+    (props.mode === 'reset' ||
+      (props.mode === 'login' && (!codeLoginAvailable.value || loginMethod.value === 'code'))),
+)
 const registrationClosed = computed(
   () => props.mode === 'register' && !!publicConfig.value && !publicConfig.value.registration,
 )
@@ -188,6 +198,7 @@ async function completeReset() {
           :identifier="identifier"
           :preference="publicConfig?.login_preference"
           @update:identifier="editIdentifier"
+          @update:method="loginMethod = $event"
           :delivery="delivery"
           :captcha="captchaToken"
           :complete="complete"
@@ -208,9 +219,9 @@ async function completeReset() {
           :complete="completeReset"
         />
         <EmailLinkRequest
-          v-if="mode !== 'register' && emailLinkAvailable"
+          v-if="showEmailLink"
           :identifier="identifier"
-          :purpose="mode"
+          :purpose="mode === 'reset' ? 'reset' : 'login'"
           :captcha="captchaToken"
           @missing-email="form?.focusIdentifier()"
         />

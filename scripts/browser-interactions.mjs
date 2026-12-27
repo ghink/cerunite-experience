@@ -958,17 +958,17 @@ async function signInGuidance() {
   await send('Page.navigate', { url: `${applicationURL}/login?ui_locales=zh-CN` })
   const account = 'document.querySelector(\'input[aria-label="用户名、邮箱或手机号"]\')'
   await until(account)
-  await input(account, 'fixture-user')
-  await click('发送邮件登录链接')
-  await until(`document.activeElement === ${account} && ${alertShown('请先填写邮箱地址。')}`)
-
-  // 提交一个从未被请求过的代码
   await click('使用验证码登录')
   const contact = 'document.querySelector(\'input[aria-label="电子邮箱"]\')'
   const code = "document.querySelector('input[autocomplete=one-time-code]')"
   const request =
     "Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === '获取验证码')"
   await until(`${contact} && ${code}`)
+  await input(contact, 'fixture-user')
+  await click('发送邮件登录链接')
+  await until(`document.activeElement === ${contact} && ${alertShown('请先填写邮箱地址。')}`)
+
+  // 提交一个从未被请求过的代码
   await input(contact, '+447123456789')
   await until(`${request}.disabled`)
   await input(contact, 'fixture@example.test')

@@ -100,6 +100,7 @@ const formDraft = useFormDraft(() => ({
   profile: profile.value,
 }))
 formDraft.reset()
+const usernameChanged = computed(() => username.value !== (formDraft.saved()?.username ?? ''))
 
 // 离开编辑页前检查草稿，存在未保存改动时交给用户决定
 useUnsavedChangesGuard(
@@ -384,11 +385,20 @@ async function rebase() {
           >
         </div>
         <ProfileFields v-model="profile" />
+        <p
+          v-if="usernameChanged"
+          id="profile-username-warning"
+          role="status"
+          class="rounded-xl border border-warning/35 bg-warning-soft px-4 py-3 text-xs leading-relaxed text-warning"
+        >
+          {{ t('ui.username_change_relogin_warning') }}
+        </p>
         <div class="flex flex-wrap items-center justify-end gap-3 border-t border-base-300 pt-5">
           <button
             type="submit"
             class="btn btn-primary"
             :disabled="busy || competing || !formDraft.dirty.value"
+            :aria-describedby="usernameChanged ? 'profile-username-warning' : undefined"
           >
             {{ t('ui.save_profile') }}
           </button>
