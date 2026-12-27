@@ -16,7 +16,14 @@ const { busy, working, error, run } = useAuthenticationStep()
 const resend = useResendCooldown()
 const wait = resend.remaining
 const sent = ref(false)
-const ringProgress = computed(() => (wait.value > 0 ? Math.max(0, 1 - wait.value / 60) : 1))
+const ringTotal = ref(60)
+watch(wait, (remaining) => {
+  if (remaining <= 0) ringTotal.value = 60
+  else if (remaining > ringTotal.value) ringTotal.value = remaining
+})
+const ringProgress = computed(() =>
+  wait.value > 0 ? Math.max(0, Math.min(1, 1 - wait.value / Math.max(1, ringTotal.value))) : 1,
+)
 
 // 将本次操作绑定到当前表单或路由，输入目标改变后旧请求自动失效
 const guard = useAttemptGuard(
@@ -39,6 +46,7 @@ const label = computed(() => {
 function forget() {
   sent.value = false
   resend.clear()
+  ringTotal.value = 60
   error.value = ''
 }
 
@@ -74,6 +82,7 @@ async function send() {
       }
       if (!(await deliver(current))) return
       sent.value = true
+      ringTotal.value = 60
       resend.start(60)
     }),
   )
@@ -81,23 +90,26 @@ async function send() {
 </script>
 <template>
   <div class="ux u064-inline mt-3">
-    <div v-if="sent" class="u064-card mb-3 rounded-2xl border border-base-300 bg-base-200 p-4">
+    <div :class="sent ? 'u064-card mb-3 rounded-2xl border border-base-300 bg-base-200 p-4' : ''">
       <div class="flex items-start gap-3.5">
-        <span class="u064-env-icon" aria-hidden="true">
+        <span v-if="sent" class="u064-env-icon" aria-hidden="true">
           <AppIcon name="mail" :size="20" />
           <span class="u064-env-check">
             <AppIcon name="check" :size="11" />
           </span>
         </span>
         <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold text-base-content" translate="no">{{ identifier }}</p>
+          <p v-if="sent" class="text-sm font-semibold text-base-content" translate="no">
+            {{ identifier }}
+          </p>
           <DeliveryNotice :message="notice" />
         </div>
       </div>
     </div>
     <button
       type="button"
-      class="btn btn-ghost w-full gap-2 text-sm tabular-nums"
+      class="btn btn-ghost min-h-11 w-full gap-2 text-sm tabular-nums"
+      :class="wait > 0 ? 'cursor-not-allowed opacity-60' : ''"
       :disabled="busy"
       :aria-disabled="wait > 0 ? true : undefined"
       @click="send"
@@ -116,7 +128,6 @@ async function send() {
       <AppIcon v-else name="mail" :size="16" />
       <span>{{ label }}</span>
     </button>
-    <DeliveryNotice v-if="!sent" :message="notice" />
     <FormFeedback :error="error" class="mt-3" />
   </div>
 </template>
@@ -163,5 +174,10 @@ async function send() {
   stroke-dashoffset: calc(100 - var(--p, 0) * 100);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.35s linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .u064-ring .p {
+    transition: none;
+  }
 }
 </style>

@@ -13,6 +13,13 @@ const sdk = useCeruniteAPI('account')
 const { request, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
 const showPassword = ref(false)
+watch(
+  binding,
+  () => {
+    showPassword.value = false
+  },
+  { flush: 'sync' },
+)
 const password = useEnteredSecret(() => binding.value)
 const { minLength, lengthError, vPasswordValidity } = usePasswordPolicy(password)
 const totpCode = useEnteredSecret(() => binding.value)
@@ -111,6 +118,7 @@ defineExpose({ focusIdentifier })
         <input
           v-model="password"
           v-password-validity="lengthError"
+          name="new_password"
           :type="showPassword ? 'text' : 'password'"
           class="input pr-12"
           autocomplete="new-password"
@@ -119,7 +127,7 @@ defineExpose({ focusIdentifier })
         />
         <button
           type="button"
-          class="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
+          class="btn btn-ghost btn-square absolute right-1 top-1/2 min-h-10 min-w-10 -translate-y-1/2 sm:btn-xs sm:right-2 sm:min-h-0 sm:min-w-0"
           :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
           :aria-pressed="showPassword"
           @click="showPassword = !showPassword"
@@ -136,8 +144,11 @@ defineExpose({ focusIdentifier })
       >{{ t('ui.two_step_verification_code_required_when_enabled')
       }}<input
         v-model.trim="totpCode"
+        name="totp_code"
         class="input mono"
         autocomplete="off"
+        spellcheck="false"
+        translate="no"
         :placeholder="t('ui.authenticator_code_or_recovery_code')"
     /></label>
     <FormFeedback :error="error" />

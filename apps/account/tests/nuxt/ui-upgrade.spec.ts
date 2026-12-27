@@ -1,7 +1,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { ContactCodeField, LoginForm, PasswordStrengthMeter } from '#components'
+import { ContactCodeField, LoginForm, OneTimeSecret, PasswordStrengthMeter } from '#components'
 import Apps from '~/pages/apps.vue'
 import Register from '~/pages/register.vue'
 import Security from '~/pages/security.vue'
@@ -123,5 +123,58 @@ describe('upgraded user portal UI/UX', () => {
     await flushPromises()
     expect(appsView.find('.u440').exists()).toBe(true)
     appsView.unmount()
+  })
+
+  it('sanitises spaces and caps ContactCodeField at 6 characters while supporting tablist keyboard navigation', async () => {
+    const codeView = await mountSuspended(ContactCodeField, {
+      props: { modelValue: '', requested: true, cooldown: 0, notice: '' },
+    })
+    await codeView.get('input').setValue('123 456789')
+    expect(codeView.emitted('update:modelValue')?.at(-1)).toEqual(['123456'])
+    expect(codeView.get('input').attributes('maxlength')).toBe('6')
+    codeView.unmount()
+
+    const loginView = await mountSuspended(LoginForm, {
+      route: '/login',
+      props: {
+        identifier: 'person@example.test',
+        delivery: { email: { login: true }, sms: {} },
+        /** 跳过人工验证 */
+        captcha: () => Promise.resolve(undefined),
+        /** 忽略完成回调 */
+        complete: () => Promise.resolve(),
+      },
+    })
+    const tabs = loginView.findAll('[role="tab"]')
+    expect(tabs[0]?.attributes('tabindex')).toBe('0')
+    expect(tabs[1]?.attributes('tabindex')).toBe('-1')
+    expect(tabs[0]?.attributes('aria-controls')).toBeTruthy()
+    await loginView.get('[role="tablist"]').trigger('keydown', { key: 'ArrowRight' })
+    expect(tabs[1]?.attributes('aria-selected')).toBe('true')
+    expect(tabs[1]?.attributes('tabindex')).toBe('0')
+    loginView.unmount()
+  })
+
+  it('requires confirmation before discarding an unsaved OneTimeSecret and announces password strength text', async () => {
+    const secretView = await mountSuspended(OneTimeSecret, {
+      props: {
+        value: 'pat_live_secret_123456',
+        title: 'Save token',
+        hint: 'Shown once',
+        label: 'Token',
+      },
+    })
+    await secretView.get('button.btn-ghost').trigger('click')
+    expect(secretView.emitted('acknowledged')).toBeUndefined()
+    expect(secretView.find('[data-confirm-close]').exists()).toBe(true)
+    await secretView.get('[data-confirm-close]').trigger('click')
+    expect(secretView.emitted('acknowledged')).toHaveLength(1)
+    secretView.unmount()
+
+    const meterView = await mountSuspended(PasswordStrengthMeter, {
+      props: { password: 'Strong-Password-2026!', minLength: 8 },
+    })
+    expect(meterView.find('[role="status"]').text()).not.toBe('')
+    meterView.unmount()
   })
 })

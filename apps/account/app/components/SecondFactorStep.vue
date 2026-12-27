@@ -10,15 +10,44 @@ const { busy, working, error, run } = useAuthenticationStep()
 const code = ref('')
 const codeInput = ref<HTMLInputElement>()
 const focused = ref(false)
+const selectionStart = ref(0)
+const selectionEnd = ref(0)
 const guard = useAttemptGuard(() => props.challengeId, clearSecrets)
 const recoveryMode = computed(() => code.value.length > 6 || /[^0-9]/.test(code.value))
 const digits = computed(() => Array.from({ length: 6 }, (_, index) => code.value[index] ?? ''))
-const activeIndex = computed(() => Math.min(5, code.value.length))
+const activeIndex = computed(() => Math.min(5, selectionStart.value))
+
+/** 同步光标与选区范围到 6 格验证器视图 */
+function syncSelection() {
+  const el = codeInput.value
+  if (!el) return
+  const len = code.value.length
+  const start = el.selectionStart ?? len
+  const end = el.selectionEnd ?? start
+  selectionStart.value = Math.min(len, Math.max(0, start))
+  selectionEnd.value = Math.min(len, Math.max(selectionStart.value, end))
+}
+
+/** 判断指定格是否处于选区内 */
+function isSelected(index: number) {
+  return (
+    focused.value &&
+    selectionEnd.value > selectionStart.value &&
+    index >= selectionStart.value &&
+    index < selectionEnd.value
+  )
+}
 
 /** 清除输入的代码和之前尝试的结果 */
 function clearSecrets() {
   code.value = ''
   error.value = ''
+}
+
+/** 聚焦输入框并同步光标位置 */
+function onFocus() {
+  focused.value = true
+  void nextTick(syncSelection)
 }
 
 /** 验证输入的代码，并基于结果继续流程 */
@@ -48,19 +77,25 @@ function restart() {
     <form class="space-y-5" @submit.prevent="submit">
       <label class="field"
         >{{ t('ui.authenticator_code_recovery_code') }}
-        <div class="relative">
+        <div class="relative min-h-[52px]">
           <input
             ref="codeInput"
             v-model.trim="code"
-            class="input mono text-lg tracking-widest"
+            name="mfa_code"
+            class="input mono min-h-[52px] text-lg tracking-widest"
             :class="{ 'u406-overlay': !recoveryMode }"
             autocomplete="one-time-code"
+            spellcheck="false"
+            translate="no"
             required
-            autofocus
             placeholder="000000"
             maxlength="32"
-            @focus="focused = true"
+            @focus="onFocus"
             @blur="focused = false"
+            @input="syncSelection"
+            @keyup="syncSelection"
+            @click="syncSelection"
+            @select="syncSelection"
           />
           <div v-if="!recoveryMode" class="u406-mfa-row" aria-hidden="true">
             <div
@@ -69,7 +104,8 @@ function restart() {
               class="u406-mfa-box"
               :class="{
                 'is-fill': !!digit,
-                'is-cur': focused && index === activeIndex,
+                'is-sel': isSelected(index),
+                'is-cur': focused && selectionEnd === selectionStart && index === activeIndex,
               }"
             >
               <span>{{ digit }}</span>
@@ -120,9 +156,18 @@ function restart() {
   background: var(--ux-surface-2);
   box-shadow: inset 0 0 0 1px var(--ux-ink-3);
 }
+.u406-mfa-box.is-sel {
+  background: var(--ux-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ux-accent);
+}
 .u406-mfa-box.is-cur {
   box-shadow:
     inset 0 0 0 1.5px var(--ux-accent),
     0 0 0 4px var(--ux-accent-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .u406-mfa-box {
+    transition: none;
+  }
 }
 </style>

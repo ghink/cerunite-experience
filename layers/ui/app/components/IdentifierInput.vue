@@ -197,9 +197,11 @@ watch(
         :id="inputID"
         ref="field"
         :value="raw"
+        name="identifier"
         class="input min-w-0 flex-1"
         type="text"
         :autocomplete="autocomplete"
+        spellcheck="false"
         :aria-label="label"
         :placeholder="placeholder"
         required

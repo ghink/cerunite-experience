@@ -15,6 +15,13 @@ const { request, binding } = useAuthenticationContext()
 const { busy, working, error, run } = useAuthenticationStep()
 const displayName = ref('')
 const showPassword = ref(false)
+watch(
+  binding,
+  () => {
+    showPassword.value = false
+  },
+  { flush: 'sync' },
+)
 const nameInput = ref<HTMLInputElement | null>(null)
 const identifierInput = ref<{ focus: () => void } | null>(null)
 const password = useEnteredSecret(() => binding.value)
@@ -85,7 +92,10 @@ async function submit() {
       <i :class="{ on: progressStep >= 2 }" />
       <i :class="{ on: progressStep >= 3 }" />
     </div>
-    <div v-if="identifier.trim() || displayName.trim()" class="u063-chips">
+    <div
+      class="u063-chips"
+      :class="!(identifier.trim() || displayName.trim()) && 'u063-chips-empty'"
+    >
       <button
         v-if="identifier.trim()"
         type="button"
@@ -123,6 +133,7 @@ async function submit() {
       }}<input
         ref="nameInput"
         v-model="displayName"
+        name="display_name"
         class="input"
         autocomplete="nickname"
         v-bind="displayNameLimit"
@@ -135,6 +146,7 @@ async function submit() {
         <input
           v-model="password"
           v-password-validity="lengthError"
+          name="new_password"
           :type="showPassword ? 'text' : 'password'"
           class="input pr-12"
           autocomplete="new-password"
@@ -143,7 +155,7 @@ async function submit() {
         />
         <button
           type="button"
-          class="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
+          class="btn btn-ghost btn-square absolute right-1 top-1/2 min-h-10 min-w-10 -translate-y-1/2 sm:btn-xs sm:right-2 sm:min-h-0 sm:min-w-0"
           :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
           :aria-pressed="showPassword"
           @click="showPassword = !showPassword"
@@ -194,6 +206,10 @@ async function submit() {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-height: 30px;
+}
+.u063-chips-empty {
+  visibility: hidden;
 }
 .u063-chip {
   height: 30px;
@@ -227,5 +243,11 @@ async function submit() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .u063-bar i::after,
+  .u063-chip {
+    transition: none;
+  }
 }
 </style>

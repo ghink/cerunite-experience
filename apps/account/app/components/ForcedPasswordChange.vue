@@ -21,6 +21,7 @@ const guard = useAttemptGuard(() => props.challengeId, clearSecrets)
 function clearSecrets() {
   password.value = ''
   confirmation.value = ''
+  showPassword.value = false
 }
 
 /** 在密码步骤处于空闲状态时重新启动登录过程 */
@@ -55,6 +56,7 @@ async function submit() {
         <input
           v-model="password"
           v-password-validity="lengthError"
+          name="new_password"
           class="input pr-12"
           :type="showPassword ? 'text' : 'password'"
           autocomplete="new-password"
@@ -62,7 +64,7 @@ async function submit() {
         />
         <button
           type="button"
-          class="btn btn-ghost btn-xs absolute right-2 top-1/2 -translate-y-1/2"
+          class="btn btn-ghost btn-square absolute right-1 top-1/2 min-h-10 min-w-10 -translate-y-1/2 sm:btn-xs sm:right-2 sm:min-h-0 sm:min-w-0"
           :aria-label="showPassword ? t('ui.hide_2') : t('ui.show')"
           :aria-pressed="showPassword"
           @click="showPassword = !showPassword"
@@ -76,6 +78,7 @@ async function submit() {
       >{{ t('ui.confirm_new_password')
       }}<input
         v-model="confirmation"
+        name="confirm_password"
         class="input"
         :type="showPassword ? 'text' : 'password'"
         autocomplete="new-password"

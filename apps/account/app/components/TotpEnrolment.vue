@@ -15,13 +15,19 @@ const qr = ref('')
 const needsNewCode = ref(false)
 const secretCopyStatus = ref('')
 const secretCopyFailed = ref(false)
+let secretCopyTimer: ReturnType<typeof setTimeout> | undefined
 let owner = ''
 const beginControl = ref<HTMLButtonElement | null>(null)
 const unavailable = computed(() => props.recovery.unavailable.value)
 
+onScopeDispose(() => {
+  if (secretCopyTimer) clearTimeout(secretCopyTimer)
+})
+
 /** 复制 TOTP 手动配置密钥 */
 async function copySecret() {
   if (!enrolment.value?.secret) return
+  if (secretCopyTimer) clearTimeout(secretCopyTimer)
   try {
     await navigator.clipboard.writeText(enrolment.value.secret)
     secretCopyFailed.value = false
@@ -30,6 +36,10 @@ async function copySecret() {
     secretCopyFailed.value = true
     secretCopyStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
+  secretCopyTimer = setTimeout(() => {
+    secretCopyStatus.value = ''
+    secretCopyFailed.value = false
+  }, 3000)
 }
 
 /** 读取拥有待处理注册的浏览器会话的标识符 */
@@ -55,6 +65,7 @@ async function issue() {
 
 /** 取消待处理的注册及其输入的代码 */
 function cancel() {
+  if (secretCopyTimer) clearTimeout(secretCopyTimer)
   enrolment.value = null
   qr.value = ''
   owner = ''
@@ -153,7 +164,11 @@ async function confirm() {
               translate="no"
               >{{ enrolment.secret }}</code
             >
-            <button type="button" class="btn btn-outline btn-sm shrink-0" @click="copySecret">
+            <button
+              type="button"
+              class="btn btn-outline min-h-10 shrink-0 sm:btn-sm sm:min-h-0"
+              @click="copySecret"
+            >
               <AppIcon name="copy" :size="15" />
               {{ t('ui.copy') }}
             </button>
@@ -183,9 +198,12 @@ async function confirm() {
         <input
           :ref="entry.input"
           v-model.trim="code"
+          name="totp_code"
           class="input mono max-w-56"
           autocomplete="one-time-code"
           inputmode="numeric"
+          spellcheck="false"
+          translate="no"
           :placeholder="t('ui.6_digit_authenticator_code')"
           pattern="[0-9]{6}"
           :aria-label="t('ui.two_step_verification_code')"
@@ -207,7 +225,7 @@ async function confirm() {
       type="button"
       v-if="!user?.totp_enabled && !enrolment"
       ref="beginControl"
-      class="btn btn-outline btn-sm mt-5 text-primary"
+      class="btn btn-outline mt-5 min-h-10 text-primary sm:btn-sm sm:min-h-0"
       :disabled="busy || unavailable"
       @click="begin"
     >

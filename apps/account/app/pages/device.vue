@@ -131,11 +131,13 @@ async function enterAnotherCode() {
         >{{ t('ui.device_code')
         }}<input
           v-model.trim="code"
+          name="user_code"
           class="input mono text-center text-lg uppercase tracking-[0.2em]"
           maxlength="20"
           autocomplete="off"
           autocapitalize="characters"
           spellcheck="false"
+          translate="no"
           required
           placeholder="BCDF-GHJK"
       /></label>

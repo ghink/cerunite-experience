@@ -9,9 +9,10 @@ const phraseInput = ref<HTMLInputElement | null>(null)
 const entered = ref('')
 const shaking = ref(false)
 const ready = computed(() => !pending.value?.phrase || entered.value === pending.value.phrase)
+const phraseChars = computed(() => Array.from(pending.value?.phrase ?? ''))
 const matchedPrefix = computed(() => {
-  const target = pending.value?.phrase ?? ''
-  const value = entered.value
+  const target = phraseChars.value
+  const value = Array.from(entered.value)
   let count = 0
   while (count < value.length && count < target.length && value[count] === target[count]) {
     count++
@@ -22,9 +23,12 @@ const matchedPrefix = computed(() => {
 watch(entered, (value, previous) => {
   const target = pending.value?.phrase
   if (!target) return
-  if (value.length > previous.length && matchedPrefix.value < value.length) {
+  const currentChars = Array.from(value)
+  const previousChars = Array.from(previous)
+  if (currentChars.length > previousChars.length && matchedPrefix.value < currentChars.length) {
     shaking.value = false
     void nextTick(() => {
+      phraseInput.value?.getBoundingClientRect()
       shaking.value = true
     })
   }
@@ -74,10 +78,12 @@ function accept() {
         {{ pending.message }}
       </p>
       <div v-if="pending.phrase" class="space-y-2.5">
-        <div class="u269-nm mono" aria-hidden="true" translate="no">
+        <div class="u269-nm mono" translate="no">
+          <span class="sr-only">{{ pending.phrase }}</span>
           <span
-            v-for="(ch, index) in Array.from(pending.phrase)"
+            v-for="(ch, index) in phraseChars"
             :key="index"
+            aria-hidden="true"
             :class="{ 'is-ok': index < matchedPrefix }"
             >{{ ch }}</span
           >
@@ -87,10 +93,12 @@ function accept() {
           }}<input
             ref="phraseInput"
             v-model.trim="entered"
+            name="confirmation_phrase"
             class="input mono"
             :class="{ 'u269-shake': shaking }"
             autocomplete="off"
             spellcheck="false"
+            translate="no"
             :placeholder="pending.phrase"
             required
             @animationend="shaking = false"
@@ -152,6 +160,14 @@ function accept() {
   }
   50% {
     transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .u269-shake {
+    animation: none;
+  }
+  .u269-nm span {
+    transition: none;
   }
 }
 </style>
