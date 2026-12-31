@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #406 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#406 -->
 <script setup lang="ts">
+// cspell:ignore color colors
 /** 绑定输入的验证代码 */
 const code = defineModel<string>({ required: true })
 /** 接收是否请求了代码、重新发送延迟（以秒为单位）、投递通知以及请求控制的状态 */
@@ -16,52 +16,15 @@ const { t } = useLocale()
 const id = useId()
 const input = ref<HTMLInputElement | null>(null)
 const request = ref<HTMLButtonElement | null>(null)
-const focused = ref(false)
 const composing = ref(false)
-const selectionStart = ref(0)
-const selectionEnd = ref(0)
-
-/** 将全角数字归一化为半角数字，统一清理空白并限制在 6 位 */
-function sanitise(value: string) {
-  return value
-    .replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0))
-    .replace(/\s+/g, '')
-    .slice(0, 6)
-}
-
-const cleanCode = computed(() => sanitise(code.value))
-const digits = computed(() => Array.from({ length: 6 }, (_, index) => cleanCode.value[index] ?? ''))
-
-watch(cleanCode, (next) => {
-  const len = next.length
-  if (selectionStart.value > len) selectionStart.value = len
-  if (selectionEnd.value > len) selectionEnd.value = len
-})
-
-/** 同步原生输入框的光标与选区位置到 6 格视觉状态 */
-function syncSelection() {
-  const el = input.value
-  if (!el) return
-  const len = cleanCode.value.length
-  const start = el.selectionStart ?? len
-  const end = el.selectionEnd ?? start
-  selectionStart.value = Math.min(len, Math.max(0, start))
-  selectionEnd.value = Math.min(len, Math.max(selectionStart.value, end))
-}
-
-/** 当前高亮激活的格子索引 */
-const activeIndex = computed(() =>
-  Math.min(5, Math.min(cleanCode.value.length, selectionStart.value)),
+const { digits, focused, syncSelection, selectDigit, onFocus, digitState } = useCodeSelection(
+  input,
+  code,
 )
 
-/** 判断某个格子是否处于文本选中范围内 */
-function isSelected(index: number) {
-  return (
-    focused.value &&
-    selectionEnd.value > selectionStart.value &&
-    index >= selectionStart.value &&
-    index < selectionEnd.value
-  )
+/** 手工输入、粘贴和自动填充共用同一套规则，保留数字前导零 */
+function sanitise(value: string) {
+  return compactDigits(value).replace(/\D/g, '').slice(0, 6)
 }
 
 /** 拦截并清洗用户输入，阻止超长字符与中间空格进入模型 */
@@ -89,10 +52,7 @@ function onCompositionEnd(event: CompositionEvent) {
 function onPaste(event: ClipboardEvent) {
   event.preventDefault()
   const pasted = event.clipboardData?.getData('text') || ''
-  const normalised = pasted.replace(/[０-９]/g, (char) =>
-    String.fromCharCode(char.charCodeAt(0) - 0xfee0),
-  )
-  const numeric = normalised.replace(/\D/g, '').slice(0, 6)
+  const numeric = sanitise(pasted)
   if (!numeric) return
   code.value = numeric
   if (input.value) {
@@ -100,12 +60,6 @@ function onPaste(event: ClipboardEvent) {
     input.value.setSelectionRange(numeric.length, numeric.length)
   }
   syncSelection()
-}
-
-/** 聚焦时同步真实光标位置 */
-function onFocus() {
-  focused.value = true
-  void nextTick(syncSelection)
 }
 
 /** 将焦点移动到代码字段 */
@@ -141,7 +95,7 @@ defineExpose({ focus, focusRequest })
         <input
           :id="id"
           ref="input"
-          :value="cleanCode"
+          :value="code"
           name="verification_code"
           class="u406-native mono"
           :placeholder="t('ui.enter_verification_code')"
@@ -150,14 +104,15 @@ defineExpose({ focus, focusRequest })
           spellcheck="false"
           translate="no"
           :required="requested"
-          maxlength="6"
+          pattern="[0-9]{6}"
+          :title="t('ui.six_digit_code')"
           @compositionstart="composing = true"
           @compositionend="onCompositionEnd"
           @input="onInput"
           @focus="onFocus"
           @blur="focused = false"
           @keyup="syncSelection"
-          @click="syncSelection"
+          @click="selectDigit"
           @select="syncSelection"
           @paste="onPaste"
         />
@@ -166,11 +121,7 @@ defineExpose({ focus, focusRequest })
             v-for="(digit, index) in digits"
             :key="index"
             class="u406-b"
-            :class="{
-              'is-fill': !!digit,
-              'is-sel': isSelected(index),
-              'is-cur': focused && selectionEnd === selectionStart && index === activeIndex,
-            }"
+            :class="digitState(index)"
           >
             <span :key="`${index}-${digit}`" class="u406-g" :class="{ 'is-pop': !!digit }">{{
               digit

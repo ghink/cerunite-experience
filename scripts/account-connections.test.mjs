@@ -6,7 +6,7 @@ import { accountWorkspace, operations, rejection } from './account-fixtures.mjs'
 const pages = 'apps/account/app/pages/'
 const sessions = [
   { id: 'here', current: true, user_agent: 'Macintosh' },
-  { id: 'elsewhere', current: false, user_agent: 'Android' },
+  { id: 'elsewhere', current: false, user_agent: 'Android', ip: '192.0.2.21' },
 ]
 
 test('a committed withdrawal stays visible while a later status read is unavailable', async () => {
@@ -133,7 +133,7 @@ test('ending another device reads the list again and ending this one leaves the 
   try {
     await state.load()
     await state.revoke(sessions[1])
-    assert.equal(workspace.decisions[0].message, '确认退出这台设备？其他设备不受影响。')
+    assert.ok(workspace.decisions[0].message.includes('192.0.2.21'))
     assert.equal(operations(workspace).includes('deleteAccountSessionsById'), false)
 
     // 在续订之前处于当前状态的会话，现在属于其他设备行
@@ -262,6 +262,58 @@ test('an older session can be revoked after reaching the end of the device list'
       [5, 4],
     )
     assert.deepEqual(finished, [])
+  } finally {
+    page.close()
+  }
+})
+
+test('device selection and failed operations survive paging and exclude the current device', async () => {
+  const rows = [
+    sessions[0],
+    ...Array.from({ length: 25 }, (_, index) => ({ id: String(index), current: false })),
+  ]
+
+  const ended = []
+  let fail = true
+  const { page, state, workspace } = devicePage({
+    handlers: {
+      /** 删除一台设备后重新分页，失败项可能移到上一页 */
+      getAccountSessions: ({ query }) => pageOf(rows, query.page),
+      /** 末页会话仅首次退出失败 */
+      deleteAccountSessionsById: ({ params }) => {
+        if (fail && params.id === '24') throw rejection(503)
+        ended.push(params.id)
+        rows.splice(
+          rows.findIndex((item) => item.id === params.id),
+          1,
+        )
+        return { current_session_ended: false }
+      },
+    },
+  })
+
+  try {
+    await state.load()
+    state.toggleSelected('0')
+    await state.devices.turn(1)
+    state.toggleSelectAll()
+    assert.deepEqual(state.selectedIds.value, ['0', '24'])
+    await state.devices.turn(-1)
+    await state.revokeBatch('selected')
+    assert.deepEqual(ended, ['0'])
+    assert.deepEqual(state.failedIds.value, ['24'])
+    assert.deepEqual(state.selectedIds.value, ['24'])
+
+    // 重试只应处理失败项，退出其他设备不能包含本机
+    fail = false
+    await state.revokeBatch('retry')
+    assert.deepEqual(ended, ['0', '24'])
+    assert.deepEqual(state.failedIds.value, [])
+    rows.push({ id: 'extra', current: false }, { id: 'last', current: false })
+    await state.revokeBatch('others')
+    assert.equal(ended.length, 27)
+    assert.deepEqual(rows, [sessions[0]])
+    assert.equal(workspace.decisions.length, 3)
   } finally {
     page.close()
   }

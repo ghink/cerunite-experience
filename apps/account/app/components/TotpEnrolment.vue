@@ -16,34 +16,36 @@ const needsNewCode = ref(false)
 const secretCopyStatus = ref('')
 const secretCopyFailed = ref(false)
 let secretCopyTimer: ReturnType<typeof setTimeout> | undefined
-let activeEnrolment = true
+let copyAttempt = 0
 let owner = ''
 const beginControl = ref<HTMLButtonElement | null>(null)
 const unavailable = computed(() => props.recovery.unavailable.value)
 
-onScopeDispose(() => {
-  activeEnrolment = false
+/** 放弃旧密钥的复制结果，防止延迟返回的剪贴板状态覆盖新的二维码 */
+function resetCopy() {
+  copyAttempt++
   if (secretCopyTimer) clearTimeout(secretCopyTimer)
-})
+  secretCopyStatus.value = ''
+  secretCopyFailed.value = false
+}
+onScopeDispose(resetCopy)
 
 /** 复制 TOTP 手动配置密钥 */
 async function copySecret() {
   if (!enrolment.value?.secret) return
-  if (secretCopyTimer) clearTimeout(secretCopyTimer)
+  resetCopy()
+  const attempt = copyAttempt
   try {
     await navigator.clipboard.writeText(enrolment.value.secret)
-    if (!activeEnrolment) return
+    if (attempt !== copyAttempt) return
     secretCopyFailed.value = false
     secretCopyStatus.value = t('ui.copied')
   } catch {
-    if (!activeEnrolment) return
+    if (attempt !== copyAttempt) return
     secretCopyFailed.value = true
     secretCopyStatus.value = t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   }
-  secretCopyTimer = setTimeout(() => {
-    secretCopyStatus.value = ''
-    secretCopyFailed.value = false
-  }, 3000)
+  secretCopyTimer = setTimeout(resetCopy, 3000)
 }
 
 /** 读取拥有待处理注册的浏览器会话的标识符 */
@@ -63,20 +65,16 @@ async function issue() {
   qr.value = image
   enrolment.value = issued
   needsNewCode.value = false
-  if (secretCopyTimer) clearTimeout(secretCopyTimer)
-  secretCopyStatus.value = ''
-  secretCopyFailed.value = false
+  resetCopy()
 }
 
 /** 取消待处理的注册及其输入的代码 */
 function cancel() {
-  if (secretCopyTimer) clearTimeout(secretCopyTimer)
+  resetCopy()
   enrolment.value = null
   qr.value = ''
   owner = ''
   needsNewCode.value = false
-  secretCopyStatus.value = ''
-  secretCopyFailed.value = false
   entry.clear()
 }
 

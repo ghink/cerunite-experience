@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #008 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#008 -->
 <script setup lang="ts">
+// cspell:ignore color
 const { t } = useLocale()
 /** 接收一次显示的秘密信息，包含展示该信息的文本以及可选的下载名称 */
 const props = withDefaults(
@@ -22,7 +22,7 @@ const reveal = ref(props.lines)
 const outcome = ref('')
 const failed = ref(false)
 const copiedGlow = ref(false)
-const saved = ref(false)
+const copiedOnce = ref(false)
 const confirmingClose = ref(false)
 const panel = ref<HTMLElement>()
 let copyAttempt = 0
@@ -33,7 +33,7 @@ function conceal() {
   copyAttempt++
   if (glowTimer) clearTimeout(glowTimer)
   copiedGlow.value = false
-  saved.value = false
+  copiedOnce.value = false
   confirmingClose.value = false
   reveal.value = props.lines
   outcome.value = ''
@@ -71,7 +71,7 @@ async function copy() {
     ? t('ui.copied_store_it_somewhere_safe_now')
     : t('ui.copying_failed_show_the_value_and_copy_it_by_hand')
   if (copied) {
-    saved.value = true
+    copiedOnce.value = true
     confirmingClose.value = false
     if (glowTimer) clearTimeout(glowTimer)
     copiedGlow.value = true
@@ -91,15 +91,15 @@ function download() {
     const content = new Blob([props.value], { type: 'text/plain;charset=utf-8' })
     saveFile(content, props.filename || 'secret.txt')
   }
-  saved.value = true
+  // 浏览器只能通知下载已发起，用户仍可能取消保存
   confirmingClose.value = false
   failed.value = false
-  outcome.value = t('ui.downloaded_move_the_file_somewhere_safe')
+  outcome.value = t('ui.download_requested')
 }
 
-/** 在用户尚未复制或下载前要求二次确认，防止双击误关丢失明文 */
+/** 没有确认复制成功时再次提醒用户核对凭据是否已保存 */
 function requestClose() {
-  if (saved.value) {
+  if (copiedOnce.value) {
     confirmingClose.value = false
     emit('acknowledged')
     return
@@ -213,7 +213,7 @@ function confirmClose() {
           class="btn btn-error min-h-10 sm:btn-xs sm:min-h-0"
           @click="confirmClose"
         >
-          {{ t('ui.discard_and_close') }}
+          {{ t('ui.confirm_secret_close') }}
         </button>
       </div>
     </div>

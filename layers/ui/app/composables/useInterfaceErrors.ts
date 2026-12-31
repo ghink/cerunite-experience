@@ -95,6 +95,9 @@ export const ErrAccountSessionMissing = interfaceFault('account_session_missing'
 /** ErrEmailRequired 表示需要提供电子邮件地址 */
 export const ErrEmailRequired = interfaceFault('email_required')
 
+/** ErrVerificationCodeInvalid 表示验证码未填满六位数字 */
+export const ErrVerificationCodeInvalid = interfaceFault('verification_code_invalid')
+
 /** ErrVerificationCodeNotRequested 表示在请求验证码之前进行的提交 */
 export const ErrVerificationCodeNotRequested = interfaceFault('verification_code_not_requested')
 
@@ -142,6 +145,7 @@ function sessionMessages(t: (key: MessageKey) => string): Record<string, string>
     ),
     return_target_invalid: t('ui.invalid_application_return_address'),
     email_required: t('ui.enter_your_email_address_first'),
+    verification_code_invalid: t('ui.six_digit_code'),
     verification_code_not_requested: t('ui.request_a_verification_code_first'),
     passkey_unavailable: t('ui.passkeys_cannot_be_used_in_this_browser_or_on_this'),
     passkey_registered: t('ui.this_device_already_has_a_passkey_for_this_account'),

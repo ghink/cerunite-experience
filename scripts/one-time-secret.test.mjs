@@ -124,6 +124,10 @@ test('a download carries the secret under the given name and a replacement secre
     display.state.download()
     assert.equal(display.downloads[0].name, 'ticket.txt')
     assert.equal(await display.downloads[0].address.text(), 'first-secret')
+    display.state.requestClose()
+    assert.equal(display.state.confirmingClose.value, true)
+    assert.equal(display.acknowledged.length, 0)
+    assert.match(display.state.outcome.value, /请确认文件已保存/)
 
     display.state.reveal.value = true
     display.props.value = 'second-secret'

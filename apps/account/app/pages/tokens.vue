@@ -5,31 +5,31 @@ definePageMeta({ middleware: 'auth' })
 useHead(() => ({ title: t('ui.personal_access_tokens') }))
 const sdk = useCeruniteAPI('account')
 const { busy, error, success, run, mutate } = useConfirmedMutation()
-const inventory = usePagedQuery({
-  filters: {},
-  clampPage: true,
-  /** 读取账号的令牌元数据 */
-  read: (_filters, page, signal) =>
-    sdk.call('getAccountPersonalTokens', { signal, query: { page } }),
-})
-const { items, start: load } = inventory
-const name = ref(''),
-  days = ref(30)
-const statusFilter = ref<'all' | 'active' | 'inactive'>('all')
-const query = ref('')
+const {
+  inventory,
+  items,
+  load,
+  query,
+  statusFilter,
+  activeCount,
+  filteredItems,
+  total,
+  page,
+  loading,
+  loaded,
+  listError,
+  retry,
+  turn,
+  hasNext,
+} = useTokenInventory()
+const name = ref('')
+const days = ref(30)
 const createModal = ref<{ open: boolean; showModal: () => void; close: () => void } | null>(null)
 const createOpen = ref(false)
-const multiPage = computed(() => inventory.hasPrevious.value || inventory.hasNext.value)
-const activeCount = computed(() => items.value.filter((item) => item.usable).length)
-const filteredItems = computed(() => {
-  const keyword = query.value.trim().toLowerCase()
-  return items.value.filter((item) => {
-    if (statusFilter.value === 'active' && !item.usable) return false
-    if (statusFilter.value === 'inactive' && item.usable) return false
-    if (keyword && !item.name.toLowerCase().includes(keyword)) return false
-    return true
-  })
-})
+const atLimit = computed(() => activeCount.value >= 20)
+const createDisabled = computed(
+  () => busy.value || uncollected.value || !loaded.value || loading.value || atLimit.value,
+)
 
 // 区分正在签发和已经返回但尚未确认保存的凭据，避免下一次操作覆盖明文
 const delivery = useOneTimeCredential()
@@ -42,7 +42,7 @@ onMounted(load)
 
 /** 打开新建令牌弹窗 */
 function openCreate() {
-  if (busy.value || uncollected.value) return
+  if (createDisabled.value) return
   error.value = ''
   days.value = 30
   createOpen.value = true
@@ -65,6 +65,7 @@ function onCreateClosed() {
 
 /** 创建个人访问令牌以进行显式收集 */
 async function create() {
+  if (atLimit.value) return
   // 创建响应是领取令牌明文的机会，交给一次性展示组件后再重新读取列表
   await run(async () => {
     const result = await delivery.issueAndCollect(
@@ -79,6 +80,8 @@ async function create() {
     days.value = 30
     createOpen.value = false
     createModal.value?.close()
+    statusFilter.value = 'all'
+    query.value = ''
     await inventory.restart()
   })
 }
@@ -127,22 +130,19 @@ async function revoke(item: PersonalToken) {
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="page-title">{{ t('ui.personal_access_tokens') }}</h1>
           <span v-if="inventory.loaded.value" class="pill-muted mono">
-            {{
-              multiPage
-                ? t('ui.total_tokens_count', { 0: inventory.total.value })
-                : t('ui.active_tokens_quota', { 0: activeCount })
-            }}
+            {{ t('ui.active_tokens_quota', { 0: activeCount }) }}
           </span>
         </div>
         <p class="page-subtitle">
           {{ t('ui.let_trusted_programs_view_your_profile_and_manage_devices_and') }}
         </p>
       </div>
+      <p v-if="atLimit" class="muted text-sm" role="status">{{ t('ui.token_quota_reached') }}</p>
       <button
         type="button"
         data-open-create-token
         class="btn btn-primary min-h-11 sm:btn-sm sm:min-h-0"
-        :disabled="busy || uncollected"
+        :disabled="createDisabled"
         @click="openCreate"
       >
         <AppIcon name="plus" :size="16" />
@@ -193,15 +193,15 @@ async function revoke(item: PersonalToken) {
 
       <ReadState
         class="divide-y divide-base-300"
-        :loading="inventory.loading.value"
-        :loaded="inventory.loaded.value"
-        :error="inventory.error.value"
+        :loading="loading"
+        :loaded="loaded"
+        :error="listError"
         :empty="!filteredItems.length"
         :loading-text="t('ui.loading_tokens')"
         :empty-text="
           items.length ? t('ui.no_matching_tokens') : t('ui.no_personal_access_tokens_yet')
         "
-        @retry="inventory.retry"
+        @retry="retry"
       >
         <article
           v-for="item in filteredItems"
@@ -251,13 +251,13 @@ async function revoke(item: PersonalToken) {
         </article>
       </ReadState>
       <PageControls
-        v-if="multiPage"
-        :page="inventory.page.value"
-        :total="inventory.total.value"
-        :previous="inventory.hasPrevious.value"
-        :next="inventory.hasNext.value"
-        :busy="busy || inventory.loading.value"
-        @turn="inventory.turn"
+        v-if="loaded && (page > 1 || hasNext)"
+        :page="page"
+        :total="total"
+        :previous="page > 1"
+        :next="hasNext"
+        :busy="busy || loading"
+        @turn="turn"
       />
     </section>
 
@@ -318,7 +318,7 @@ async function revoke(item: PersonalToken) {
           <button type="button" class="btn btn-ghost" :disabled="busy" @click="closeCreate">
             {{ t('ui.cancel') }}
           </button>
-          <button type="submit" class="btn btn-primary" :disabled="busy || uncollected">
+          <button type="submit" class="btn btn-primary" :disabled="createDisabled">
             {{ t('ui.create_token') }}
           </button>
         </div>

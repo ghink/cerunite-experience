@@ -12,6 +12,7 @@ const passkeyCount = ref<number | null>(null)
 const deviceCount = ref<number | null>(null)
 const appCount = ref<number | null>(null)
 const expiringToken = ref<PersonalToken | null>(null)
+const expiringCount = ref(0)
 let overviewController: AbortController | null = null
 let uidStatusTimer: ReturnType<typeof setTimeout> | undefined
 let activePage = true
@@ -37,6 +38,19 @@ async function copyUID() {
   }, 3000)
 }
 
+/** 按到期时间而非创建时间展示最紧急的令牌 */
+function showExpiringTokens(items: PersonalToken[]) {
+  const now = Date.now()
+  const horizon = now + 14 * 24 * 60 * 60 * 1000
+  const upcoming = items.filter((item) => {
+    const expiry = Date.parse(item.expires_at)
+    return item.usable && expiry > now && expiry <= horizon
+  })
+  upcoming.sort((left, right) => Date.parse(left.expires_at) - Date.parse(right.expires_at))
+  expiringCount.value = upcoming.length
+  expiringToken.value = upcoming[0] ?? null
+}
+
 /** 轻量读取概览状态卡片数据，失败时静默保持兜底展示 */
 async function loadOverview() {
   overviewController?.abort()
@@ -53,16 +67,7 @@ async function loadOverview() {
   if (passkeys.status === 'fulfilled') passkeyCount.value = passkeys.value.passkeys.length
   if (sessions.status === 'fulfilled') deviceCount.value = sessions.value.total
   if (apps.status === 'fulfilled') appCount.value = apps.value.total
-  if (tokens.status === 'fulfilled') {
-    const now = Date.now()
-    const horizon = now + 14 * 24 * 60 * 60 * 1000
-    expiringToken.value =
-      tokens.value.items.find((item) => {
-        if (!item.usable || !item.expires_at) return false
-        const expiresAt = new Date(item.expires_at).getTime()
-        return expiresAt > now && expiresAt <= horizon
-      }) ?? null
-  }
+  if (tokens.status === 'fulfilled') showExpiringTokens(tokens.value.items)
 }
 
 watch(
@@ -160,6 +165,9 @@ onScopeDispose(() => {
               1: displayDate(expiringToken.expires_at),
             })
           }}
+          <span v-if="expiringCount > 1">{{
+            t('ui.other_expiring_tokens', { 0: expiringCount - 1 })
+          }}</span>
         </p>
       </div>
       <NuxtLink

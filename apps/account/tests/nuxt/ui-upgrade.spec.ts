@@ -6,9 +6,13 @@ import Apps from '~/pages/apps.vue'
 import Register from '~/pages/register.vue'
 import Security from '~/pages/security.vue'
 import Tokens from '~/pages/tokens.vue'
+import Overview from '~/pages/index.vue'
+import Profile from '~/pages/profile.vue'
+import { session } from './support/records'
+import { required } from './support/assertions'
 import { backend } from './support/backend'
 
-describe('upgraded user portal UI/UX', () => {
+describe('login controls', () => {
   it('switches login modes via underline tabs and toggles password visibility', async () => {
     const view = await mountSuspended(LoginForm, {
       route: '/login',
@@ -46,24 +50,49 @@ describe('upgraded user portal UI/UX', () => {
         notice: '',
       },
     })
-    await view.get('input').setValue('004821')
+    const input = view.get('input')
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text', '００４ ８２１')
+    await input.trigger('paste', { clipboardData })
+
     expect(view.emitted('update:modelValue')?.at(-1)).toEqual(['004821'])
     await view.setProps({ modelValue: '004821' })
     const cells = view.findAll('.u406-g').map((node) => node.text())
     expect(cells).toEqual(['0', '0', '4', '8', '2', '1'])
     view.unmount()
   })
+})
 
+describe('account settings', () => {
+  // 使用真实页面验证共享组件组合后的状态和提示
   it('shows live summary chips and 4-segment password strength meter on registration', async () => {
     backend.refuse('GET /auth/session', 401, 'authentication_required')
     const view = await mountSuspended(Register, { route: '/register' })
     await flushPromises()
-    await view.get('input[autocomplete="nickname"]').setValue('Lin Zhiyuan')
+    await view.get('input[autocomplete="nickname"]').setValue('Test User')
     await view.get('input[autocomplete="new-password"]').setValue('Strong-Pass-2026!')
-    expect(view.findAll('.u063-chip').some((chip) => chip.text().includes('Lin Zhiyuan'))).toBe(
-      true,
-    )
+    expect(view.findAll('.u063-chip').some((chip) => chip.text().includes('Test User'))).toBe(true)
     expect(view.findComponent(PasswordStrengthMeter).findAll('i')).toHaveLength(4)
+    view.unmount()
+  })
+
+  it('explains token revocation and the remaining sign-in method when clearing a username', async () => {
+    const account = session('account')
+    const user = required(account.user)
+    user.username = 'former_name'
+    user.phone = null
+    user.has_password = true
+    backend.answer('GET /auth/session', account)
+    const view = await mountSuspended(Profile, { route: '/profile' })
+    await flushPromises()
+    const name = view.get('input[name=username]')
+    await name.setValue('')
+    const warning = view.get('#profile-username-warning')
+    expect(warning.text()).toContain('personal access tokens')
+    expect(warning.text()).toContain('linked email')
+    expect(warning.text()).not.toContain('new username')
+    await name.setValue('new_name')
+    expect(warning.text()).toContain('new username')
     view.unmount()
   })
 
@@ -80,43 +109,8 @@ describe('upgraded user portal UI/UX', () => {
     view.unmount()
   })
 
-  it('shows list-first personal access tokens with quota badge, filters, and empty folder state on apps', async () => {
+  it('shows the empty folder when no applications are linked', async () => {
     backend.signInAdministrator()
-    backend.answer('GET /account/personal-tokens', {
-      items: [
-        {
-          id: 'pat_1',
-          name: 'CI Deploy Token',
-          usable: true,
-          created_at: '2026-11-10T00:00:00Z',
-          expires_at: '2027-02-08T00:00:00Z',
-          last_used_at: null,
-          rotated_at: null,
-          revoked_at: null,
-        },
-        {
-          id: 'pat_2',
-          name: 'Legacy CLI',
-          usable: false,
-          revoked_at: '2026-10-01T00:00:00Z',
-          created_at: '2026-08-01T00:00:00Z',
-          expires_at: '2026-11-01T00:00:00Z',
-          last_used_at: null,
-          rotated_at: null,
-        },
-      ],
-      page: 1,
-      page_size: 20,
-      total: 2,
-    })
-    const tokensView = await mountSuspended(Tokens, { route: '/tokens' })
-    await flushPromises()
-    expect(tokensView.text()).toContain('1 / 20')
-    expect(tokensView.findAll('article')).toHaveLength(2)
-    await tokensView.get('input[type="search"]').setValue('CI Deploy')
-    expect(tokensView.findAll('article')).toHaveLength(1)
-    tokensView.unmount()
-
     backend.answer('GET /account/identities', { items: [], page: 1, page_size: 20, total: 0 })
     backend.answer('GET /account/apps', { items: [], page: 1, page_size: 20, total: 0 })
     const appsView = await mountSuspended(Apps, { route: '/apps' })
@@ -124,16 +118,19 @@ describe('upgraded user portal UI/UX', () => {
     expect(appsView.find('.u440').exists()).toBe(true)
     appsView.unmount()
   })
+})
 
+describe('authentication feedback', () => {
   it('sanitises spaces and caps ContactCodeField at 6 characters while supporting tablist keyboard navigation', async () => {
     const codeView = await mountSuspended(ContactCodeField, {
       props: { modelValue: '', requested: true, cooldown: 0, notice: '' },
     })
     await codeView.get('input').setValue('123 456789')
     expect(codeView.emitted('update:modelValue')?.at(-1)).toEqual(['123456'])
-    expect(codeView.get('input').attributes('maxlength')).toBe('6')
+    expect(codeView.get('input').element.checkValidity()).toBe(true)
     codeView.unmount()
 
+    // 通过页面真实标签切换登录方式
     const loginView = await mountSuspended(LoginForm, {
       route: '/login',
       props: {
@@ -145,6 +142,7 @@ describe('upgraded user portal UI/UX', () => {
         complete: () => Promise.resolve(),
       },
     })
+
     const tabs = loginView.findAll('[role="tab"]')
     expect(tabs[0]?.attributes('tabindex')).toBe('0')
     expect(tabs[1]?.attributes('tabindex')).toBe('-1')
@@ -154,8 +152,10 @@ describe('upgraded user portal UI/UX', () => {
     expect(tabs[1]?.attributes('tabindex')).toBe('0')
     loginView.unmount()
   })
+})
 
-  it('requires confirmation before discarding an unsaved OneTimeSecret and announces password strength text', async () => {
+describe('credential feedback', () => {
+  it('requires confirmation before discarding an unsaved credential', async () => {
     const secretView = await mountSuspended(OneTimeSecret, {
       props: {
         value: 'pat_live_secret_123456',
@@ -167,21 +167,31 @@ describe('upgraded user portal UI/UX', () => {
     await secretView.get('button.btn-ghost').trigger('click')
     expect(secretView.emitted('acknowledged')).toBeUndefined()
     expect(secretView.find('[data-confirm-close]').exists()).toBe(true)
+
     // 再次双击「已保存，关闭」不得跳过二次确认
     await secretView.get('button.btn-ghost').trigger('click')
     expect(secretView.emitted('acknowledged')).toBeUndefined()
     await secretView.get('[data-confirm-close]').trigger('click')
     expect(secretView.emitted('acknowledged')).toHaveLength(1)
     secretView.unmount()
+  })
 
+  it('withholds strong ratings for repeated and invalid passwords', async () => {
     const meterView = await mountSuspended(PasswordStrengthMeter, {
       props: { password: 'Strong-Password-2026!', minLength: 8 },
     })
-    expect(meterView.find('[role="status"]').text()).not.toBe('')
+    const rating = meterView.get('[role=status]')
+    expect(rating.text()).toContain('Strong')
+    await meterView.setProps({ password: '1!'.repeat(8) })
+    expect(rating.text()).toContain('Weak')
+    await meterView.setProps({ password: '1!'.repeat(65) })
+    expect(rating.text()).toBe('')
+    await meterView.setProps({ password: '字'.repeat(43) })
+    expect(rating.text()).toBe('')
     meterView.unmount()
   })
 
-  it('normalises fullwidth digits in ContactCodeField and does not leak shaking state across LoginForm tabs', async () => {
+  it('normalises full-width digits in ContactCodeField and does not leak shaking state across LoginForm tabs', async () => {
     const codeView = await mountSuspended(ContactCodeField, {
       props: { modelValue: '', requested: true, cooldown: 0, notice: '' },
     })
@@ -189,6 +199,7 @@ describe('upgraded user portal UI/UX', () => {
     expect(codeView.emitted('update:modelValue')?.at(-1)).toEqual(['123456'])
     codeView.unmount()
 
+    // 通过页面真实标签切换登录方式
     const loginView = await mountSuspended(LoginForm, {
       route: '/login',
       props: {
@@ -207,5 +218,76 @@ describe('upgraded user portal UI/UX', () => {
     await flushPromises()
     expect(loginView.get('.u403-pw-wrap').classes()).not.toContain('is-shake')
     loginView.unmount()
+  })
+})
+
+/** 生成有固定排序的令牌记录，便于同时测试有效额度与撤销历史 */
+function token(index: number, days = 30) {
+  const live = index < 20
+  return {
+    id: `pat-${index}`,
+    name: `Deploy ${index}`,
+    usable: live,
+    created_at: new Date(Date.now() - (index + 1) * 86400000).toISOString(),
+    expires_at: new Date(Date.now() + days * 86400000).toISOString(),
+    last_used_at: null,
+    rotated_at: null,
+    revoked_at: live ? null : new Date().toISOString(),
+  }
+}
+
+describe('personal token inventory', () => {
+  it('filters all pages before pagination and respects the active quota across history pages', async () => {
+    backend.signInAdministrator()
+    const records = Array.from({ length: 26 }, (_, i) => token(i))
+    backend.answer('GET /account/personal-tokens', ({ query }) => {
+      const page = Number(query.page)
+      return {
+        page,
+        page_size: 25,
+        total: records.length,
+        items: records.slice((page - 1) * 25, page * 25),
+      }
+    })
+    const view = await mountSuspended(Tokens, { route: '/tokens' })
+    await flushPromises()
+    expect(view.text()).toContain('20 / 20')
+    const create = view.get<HTMLButtonElement>('[data-open-create-token]')
+    expect(create.element.disabled).toBe(true)
+    expect(view.findAll('article')).toHaveLength(25)
+
+    // 末页记录可从首页查到，切换状态时不必重复下载
+    const search = view.get('input[type=search]')
+    await search.setValue('Deploy 25')
+    await flushPromises()
+    expect(view.findAll('article')).toHaveLength(1)
+    expect(view.get('article').text()).toContain('Deploy 25')
+    const requests = backend.sent('GET /account/personal-tokens').length
+    await search.setValue('')
+    await view.get('[role=group] button:last-child').trigger('click')
+    await flushPromises()
+    expect(view.findAll('article')).toHaveLength(6)
+    expect(backend.sent('GET /account/personal-tokens')).toHaveLength(requests)
+    expect(create.element.disabled).toBe(true)
+    view.unmount()
+  })
+
+  it('shows the earliest active expiry and counts the other upcoming tokens', async () => {
+    backend.signInAdministrator()
+    const page = { page: 1, page_size: 25, total: 0, items: [] }
+    backend.answer('GET /account/apps', page)
+    backend.answer('GET /account/sessions', page)
+    backend.answer('GET /account/passkeys', { passkeys: [] })
+    backend.answer('GET /account/personal-tokens', {
+      ...page,
+      total: 4,
+      items: [token(0, 12), token(1, 1), token(2), token(20, 0.5)],
+    })
+    const view = await mountSuspended(Overview, { route: '/' })
+    await flushPromises()
+    expect(view.text()).toContain('Deploy 1')
+    expect(view.text()).not.toContain('Deploy 0')
+    expect(view.text()).toContain('Another 1')
+    view.unmount()
   })
 })

@@ -90,10 +90,10 @@ describe('the sign-in page', () => {
         complete: () => Promise.resolve(),
       },
     })
-    await view.get('[data-login-switch]').trigger('click')
+    await view.get('[role=tab][aria-selected="false"]').trigger('click')
     expect(view.findComponent(ContactCodeField).exists()).toBe(true)
     await view.setProps({ preference: 'code', delivery: { email: {}, sms: {} } })
-    expect(view.find('[data-login-switch]').exists()).toBe(false)
+    expect(view.find('[role=tablist]').exists()).toBe(false)
     expect(view.findComponent(ContactCodeField).exists()).toBe(false)
     expect(view.find('input[type="password"]').exists()).toBe(true)
   })
@@ -119,7 +119,7 @@ describe('the sign-in page', () => {
   it('keeps the notice of a sent code inside the form and holds the next request back', async () => {
     const view = await open()
     backend.answer('POST /auth/code', { challenge_id: 'sent-challenge' })
-    await view.get('[data-login-switch]').trigger('click')
+    await view.get('[role=tab][aria-selected="false"]').trigger('click')
     await identify(view, 'person@example.test')
     const field = view.getComponent(ContactCodeField)
     expect(field.get('input').attributes('required')).toBeUndefined()
@@ -155,7 +155,7 @@ describe('the sign-in page', () => {
     await flushPromises()
     for (const control of [
       view.getComponent(IdentifierInput).get('input'),
-      view.get('[data-login-switch]'),
+      view.get('[role=tab][aria-selected="false"]'),
     ])
       expect(control.element.closest('fieldset[disabled]')).toBeTruthy()
     reply.resolve({ challenge_id: 'pending-challenge', mfa_required: true })
@@ -218,10 +218,11 @@ describe('preferred sign-in method', () => {
       expect(view.find('input[type=password]').exists()).toBe(false)
 
       // 两种方式可往返切换，验证码入口不保留密码输入框
-      const toggle = view.get('[data-login-switch]')
-      await toggle.trigger('click')
+      const tabs = view.getComponent(LoginForm).findAll('[role=tab]')
+      expect(required(tabs[1]).text()).toBe(channel === 'sms' ? 'SMS code' : 'Code / email link')
+      await required(tabs[0]).trigger('click')
       await view.get('input[type=password]').setValue('discarded-password')
-      await toggle.trigger('click')
+      await required(tabs[1]).trigger('click')
       expect(view.find('input[type=password]').exists()).toBe(false)
 
       // 通过真实 SDK 提交验证码，二次验证沿用密码登录的后续步骤
@@ -229,6 +230,13 @@ describe('preferred sign-in method', () => {
       const field = view.getComponent(ContactCodeField)
       await field.get('button').trigger('click')
       await flushPromises()
+      // 即使绕过浏览器的原生表单检查，也不能发送残缺的验证码
+      await field.get('input').setValue('abc123')
+      expect(field.get('input').element.checkValidity()).toBe(false)
+      await view.getComponent(LoginForm).get('form').trigger('submit')
+      await flushPromises()
+      expect(backend.sent('POST /auth/code/login')).toHaveLength(0)
+
       await field.get('input').setValue('123456')
       await view.getComponent(LoginForm).get('form').trigger('submit')
       await flushPromises()

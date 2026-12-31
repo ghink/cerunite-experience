@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #407 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#407 -->
 <script setup lang="ts">
+// cspell:ignore color colors
 import type { PasskeyInput } from '@cerunite/sdk/api'
 /** 接收已接受的通行密钥的延续 */
 const props = defineProps<{ complete: AuthenticationContinuation }>()

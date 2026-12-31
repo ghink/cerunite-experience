@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AccountSession } from '@cerunite/sdk/api'
+import { ApiError, type AccountSession } from '@cerunite/sdk/api'
 const { t } = useLocale()
 const { confirm } = useConfirmation()
 const { locationName } = useSessionLocation()
@@ -25,17 +25,20 @@ const allOthersSelected = computed(
     otherSessions.value.every((session) => selectedIds.value.includes(session.id)),
 )
 const hasRegion = computed(() => sessions.value.some((session) => locationName(session.location)))
-const activePage = ref(true)
-/** 报告当前页面是否仍处于挂载状态 */
-const isMounted = () => activePage.value
+const scope = new AbortController()
+/** 每次异步等待后确认设备页仍在使用 */
+const isMounted = () => !scope.signal.aborted
 onScopeDispose(() => {
-  activePage.value = false
+  scope.abort()
 })
 
-watch(otherSessions, (list) => {
-  const valid = new Set(list.map((session) => session.id))
-  selectedIds.value = selectedIds.value.filter((id) => valid.has(id))
-  failedIds.value = failedIds.value.filter((id) => valid.has(id))
+/** 翻页不会清除其他页的选择，只有已退出或确认是本机的会话需要移除 */
+function forget(ids: Set<string>) {
+  selectedIds.value = selectedIds.value.filter((id) => !ids.has(id))
+  failedIds.value = failedIds.value.filter((id) => !ids.has(id))
+}
+watch(currentSessions, (list) => {
+  if (list.length) forget(new Set(list.map((session) => session.id)))
 })
 
 /** 切换单台其他设备的勾选状态 */
@@ -49,11 +52,13 @@ function toggleSelected(id: string) {
 
 /** 切换当前页全部其他设备的勾选状态 */
 function toggleSelectAll() {
-  if (allOthersSelected.value) {
-    selectedIds.value = []
-    return
+  const next = new Set(selectedIds.value)
+  const clear = allOthersSelected.value
+  for (const session of otherSessions.value) {
+    if (clear) next.delete(session.id)
+    else next.add(session.id)
   }
-  selectedIds.value = otherSessions.value.map((session) => session.id)
+  selectedIds.value = [...next]
 }
 const methods = useTranslated<Record<string, string>>(() => ({
   password: t('ui.password_2'),
@@ -82,7 +87,11 @@ onMounted(load)
 async function revoke(session: AccountSession) {
   const message = session.current
     ? t('ui.sign_out_of_this_device_other_devices_are_not_affected')
-    : t('ui.sign_that_device_out_other_devices_are_not_affected')
+    : t('ui.confirm_device_sign_out', {
+        0: deviceName(session.user_agent),
+        1: session.ip || t('ui.unknown_ip'),
+        2: displayDate(session.created_at),
+      })
   if (
     !(await confirm({ title: t('ui.sign_out_device'), message, action: t('ui.sign_out_device') }))
   )
@@ -93,96 +102,107 @@ async function revoke(session: AccountSession) {
   await run(async () => {
     const result = await sdk.call('deleteAccountSessionsById', { params: { id: session.id } })
     if (result.current_session_ended) await completeLogout(result)
-    else await devices.refresh()
+    else {
+      forget(new Set([session.id]))
+      await devices.refresh()
+    }
   }, t('ui.device_signed_out'))
 }
 
-/** 批量退出指定设备列表，保留失败项以便精准重试 */
-async function revokeBatch(
-  targets: AccountSession[],
-  dialog: { title: string; message: string; action: string },
-) {
-  if (!targets.length) return
-  const confirmed = await confirm({
-    title: dialog.title,
-    message: dialog.message,
-    action: dialog.action,
+type BatchAction = 'selected' | 'others' | 'retry'
+
+/** 先读取所有页，再按最新状态排除本机和已经退出的会话 */
+async function batchTargets(action: BatchAction) {
+  const all = await collectPages<AccountSession>(
+    (page) => sdk.call('getAccountSessions', { signal: scope.signal, query: { page } }),
+    scope.signal,
+  )
+  const others = new Set(all.filter((item) => !item.current).map((item) => item.id))
+  const obsolete = [...selectedIds.value, ...failedIds.value].filter((id) => !others.has(id))
+  forget(new Set(obsolete))
+  if (action === 'others') return others
+  const keys = action === 'retry' ? failedIds.value : selectedIds.value
+  return new Set(keys.filter((id) => others.has(id)))
+}
+
+/** 确认框的数量来自同一份跨页清单，后续新登录的设备不会被自动加入 */
+async function confirmBatch(action: BatchAction, count: number) {
+  const all = action === 'others'
+  const label =
+    action === 'retry'
+      ? t('ui.retry_failed_devices', { 0: count })
+      : t('ui.sign_out_selected_devices', { 0: count })
+  return confirm({
+    title: t('ui.sign_out_other_devices'),
+    message: all
+      ? t('ui.sign_out_other_devices_confirm', { 0: count })
+      : t('ui.sign_out_selected_devices_confirm', { 0: count }),
+    action: all ? t('ui.sign_out_other_devices') : label,
     danger: true,
   })
-  if (!confirmed || !isMounted()) return
-  const remainingIds = new Set(targets.map((session) => session.id))
-  await run(async () => {
-    let succeeded = 0
-    const failedSessions: string[] = []
-    let firstFailure: unknown
-    const batchTargets = Array.from(remainingIds)
-    for (const id of batchTargets) {
-      if (!isMounted()) return
-      try {
-        const result = await sdk.call('deleteAccountSessionsById', { params: { id } })
-        remainingIds.delete(id)
-        succeeded++
-        if (result.current_session_ended) {
-          await completeLogout(result)
-          return
-        }
-      } catch (failure) {
-        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
-          if (succeeded > 0 && isMounted() && !authenticationRequired(failure))
-            await devices.refresh()
-          throw failure
-        }
-        if (!firstFailure) firstFailure = failure
-        failedSessions.push(id)
+}
+
+/** 只从待处理集合中删除已成功的设备，恢复身份验证时不会重复请求 */
+async function endSessions(pending: Set<string>) {
+  let firstFailure: unknown
+  for (const id of pending) {
+    if (!isMounted()) return
+    try {
+      const result = await sdk.call('deleteAccountSessionsById', { params: { id } })
+      pending.delete(id)
+      forget(new Set([id]))
+      if (result.current_session_ended) {
+        await completeLogout(result)
+        return
       }
+    } catch (failure) {
+      if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
+        if (!authenticationRequired(failure) && isMounted()) await devices.refresh()
+        throw failure
+      }
+      firstFailure ??= failure
     }
-    if (!isMounted()) return
-    const refreshed = await devices.refresh()
-    if (!isMounted()) return
-    const validIds = new Set(otherSessions.value.map((session) => session.id))
-    const survivingFailed = failedSessions.filter((id) => validIds.has(id))
-    failedIds.value = survivingFailed
-    selectedIds.value = survivingFailed
-    if (failedSessions.length === batchTargets.length) {
-      throw firstFailure
-    }
-    if (failedSessions.length > 0) {
-      error.value = t('ui.sign_out_other_devices_partial_failure', {
-        0: succeeded,
-        1: failedSessions.length,
-      })
-      return
-    }
+  }
+  return { firstFailure }
+}
+
+/** 保留所有页的失败项，并优先展示本次批量操作的结果 */
+async function finishBatch(pending: Set<string>, count: number, firstFailure: unknown) {
+  if (!isMounted()) return
+  const refreshed = await devices.refresh()
+  if (!isMounted()) return
+  if (!pending.size) {
     if (refreshed) success.value = t('ui.device_signed_out')
+    return
+  }
+  failedIds.value = [...new Set([...failedIds.value, ...pending])]
+  selectedIds.value = [...new Set([...selectedIds.value, ...pending])]
+  if (pending.size === count) throw firstFailure
+  error.value = t('ui.sign_out_other_devices_partial_failure', {
+    0: count - pending.size,
+    1: pending.size,
   })
 }
 
-/** 退出当前页除本机以外的其他设备 */
-function revokeOthers() {
-  return revokeBatch(otherSessions.value, {
-    title: t('ui.sign_out_other_devices'),
-    message: t('ui.sign_out_other_devices_confirm', { 0: otherSessions.value.length }),
-    action: t('ui.sign_out_other_devices'),
-  })
-}
+/** 批量退出在登录中断后复用用户已经确认的设备清单 */
+function revokeBatch(action: BatchAction) {
+  let pending: Set<string> | undefined
+  let count = 0
+  return run(async () => {
+    if (!pending) {
+      const targets = await batchTargets(action)
+      if (!isMounted()) return
+      count = targets.size
+      if (!count) {
+        await devices.refresh()
+        return
+      }
+      if (!(await confirmBatch(action, count)) || !isMounted()) return
+      pending = targets
+    }
 
-/** 退出用户手动勾选的其他设备 */
-function revokeSelected() {
-  const targets = otherSessions.value.filter((session) => selectedIds.value.includes(session.id))
-  return revokeBatch(targets, {
-    title: t('ui.sign_out_other_devices'),
-    message: t('ui.sign_out_selected_devices_confirm', { 0: targets.length }),
-    action: t('ui.sign_out_selected_devices', { 0: targets.length }),
-  })
-}
-
-/** 仅重试上次批量退出中失败的设备 */
-function retryFailed() {
-  const targets = otherSessions.value.filter((session) => failedIds.value.includes(session.id))
-  return revokeBatch(targets, {
-    title: t('ui.sign_out_other_devices'),
-    message: t('ui.sign_out_selected_devices_confirm', { 0: targets.length }),
-    action: t('ui.retry_failed_devices', { 0: targets.length }),
+    const result = await endSessions(pending)
+    if (result) await finishBatch(pending, count, result.firstFailure)
   })
 }
 
@@ -227,13 +247,16 @@ function deviceIcon(ua: string) {
       :title="t('ui.devices')"
       :description="t('ui.review_active_sessions_and_remove_devices_you_no_longer_use')"
     >
-      <div v-if="otherSessions.length" class="flex flex-wrap items-center gap-2">
+      <div
+        v-if="total > currentSessions.length || selectedIds.length || failedIds.length"
+        class="flex flex-wrap items-center gap-2"
+      >
         <button
           v-if="failedIds.length"
           type="button"
           class="btn btn-outline min-h-10 border-warning/50 text-warning sm:btn-sm sm:min-h-0"
           :disabled="busy"
-          @click="retryFailed"
+          @click="revokeBatch('retry')"
         >
           {{ t('ui.retry_failed_devices', { 0: failedIds.length }) }}
         </button>
@@ -242,7 +265,7 @@ function deviceIcon(ua: string) {
           type="button"
           class="btn btn-outline min-h-10 border-error/40 text-error sm:btn-sm sm:min-h-0"
           :disabled="busy"
-          @click="revokeSelected"
+          @click="revokeBatch('selected')"
         >
           {{ t('ui.sign_out_selected_devices', { 0: selectedIds.length }) }}
         </button>
@@ -250,7 +273,7 @@ function deviceIcon(ua: string) {
           type="button"
           class="btn btn-outline min-h-10 sm:btn-sm sm:min-h-0"
           :disabled="busy"
-          @click="revokeOthers"
+          @click="revokeBatch('others')"
         >
           {{ t('ui.sign_out_other_devices') }}
         </button>
@@ -363,7 +386,11 @@ function deviceIcon(ua: string) {
               class="checkbox checkbox-sm"
               :checked="selectedIds.includes(session.id)"
               :aria-label="
-                t('ui.select_device_for_sign_out', { 0: deviceName(session.user_agent) })
+                t('ui.select_device_for_sign_out', {
+                  0: deviceName(session.user_agent),
+                  1: session.ip || t('ui.unknown_ip'),
+                  2: displayDate(session.created_at),
+                })
               "
               :disabled="busy"
               @change="toggleSelected(session.id)"

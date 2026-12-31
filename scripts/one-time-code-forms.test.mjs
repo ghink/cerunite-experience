@@ -291,3 +291,38 @@ test('cancelling verification of a one-time code action leaves the entered code 
     prompt.close()
   }
 })
+
+test('a late clipboard reply cannot mark a newly issued key as copied', async () => {
+  const workspace = accountWorkspace()
+  const pending = Promise.withResolvers()
+  let issued = 0
+  workspace.handlers.postAccountTotpBegin = () => ({
+    secret: String(++issued),
+    uri: 'otpauth://fixture',
+  })
+  const writes = []
+  workspace.globals.navigator = {
+    clipboard: {
+      /** 模拟系统迟迟没有完成剪贴板操作 */
+      writeText(text) {
+        writes.push(text)
+        return pending.promise
+      },
+    },
+  }
+  const forms = securityForms(workspace)
+
+  try {
+    const form = forms.enrolment
+    await form.begin()
+    const copying = form.copySecret()
+    await form.begin()
+    pending.resolve()
+    await copying
+    assert.deepEqual(writes, ['1'])
+    assert.equal(form.enrolment.value.secret, '2')
+    assert.equal(form.secretCopyStatus.value, '')
+  } finally {
+    forms.close()
+  }
+})

@@ -1,3 +1,4 @@
+/* cspell:ignore behavior color nums */
 @import 'tailwindcss';
 @source "../../../../apps";
 @source "../";
@@ -102,7 +103,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Lucian UX/UI Prompt theme tokens mapped to Cerunite light theme */
+  /* 浅色主题的控件配色 */
   --ux-page: var(--ui-canvas);
   --ux-surface: var(--color-base-100);
   --ux-surface-2: var(--color-base-200);
@@ -148,7 +149,7 @@
   --ui-pill-muted-fg: #d5e5e7;
   --ui-pill-muted-border: rgba(213, 229, 231, 0.18);
   --ui-shadow: #0000004d;
-  /* Lucian UX/UI Prompt theme tokens mapped to Cerunite dark theme */
+  /* 深色主题的控件配色 */
   --ux-page: var(--ui-canvas);
   --ux-surface: var(--color-base-100);
   --ux-surface-2: var(--color-base-200);

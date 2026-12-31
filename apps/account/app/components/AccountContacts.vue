@@ -86,7 +86,7 @@ async function sendContact() {
 
 /** 提交验证码并在成功绑定后重新登录 */
 async function saveContact() {
-  if (!challenge.value || !code.value || busy.value) return
+  if (!challenge.value || !isContactCode(code.value) || busy.value) return
   const proof = { challenge_id: challenge.value, code: code.value }
   await run(async () => {
     if (challenge.value !== proof.challenge_id || code.value !== proof.code) return
@@ -100,7 +100,7 @@ async function saveContact() {
 </script>
 
 <template>
-  <section id="contacts" class="panel scroll-mt-20 overflow-hidden">
+  <section id="contacts" class="panel scroll-mt-20">
     <div class="panel-head">
       <div>
         <component :is="heading" class="section-title">{{ t('ui.contacts') }}</component>
@@ -194,7 +194,7 @@ async function saveContact() {
           <button
             type="submit"
             class="btn btn-primary min-h-10 sm:btn-sm sm:min-h-0"
-            :disabled="busy || !challenge || !code"
+            :disabled="busy || !challenge || !isContactCode(code)"
             :aria-describedby="`${formID}-consequence`"
           >
             {{ t('ui.verify_and_update') }}

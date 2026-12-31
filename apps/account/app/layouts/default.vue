@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// cspell:ignore behavior color
 const { t } = useLocale()
 const { branding, name: brand, tagline } = useBranding()
 const { resolved } = useTheme()
@@ -180,7 +181,10 @@ function signOut() {
       <div v-if="user?.admin && !admin" class="mt-auto pt-5">
         <NuxtLink
           to="/admin"
-          class="flex items-center justify-between rounded-xl border border-base-300 bg-base-200/70 px-3.5 py-2.5 text-xs font-semibold text-base-content transition hover:border-primary/40 hover:text-primary"
+          :class="[
+            'flex items-center justify-between rounded-xl border border-base-300 bg-base-200/70',
+            'px-3.5 py-2.5 text-xs font-semibold text-base-content transition hover:border-primary/40 hover:text-primary',
+          ]"
           @click="drawer.close"
         >
           <span>{{ t('ui.administration') }}</span>
@@ -304,6 +308,12 @@ function signOut() {
 }
 .sidebar-open {
   transform: translateX(0);
+}
+@media (width < 1024px) {
+  /* 窗口缩窄时，正在移出视口的侧栏不应挡住表单 */
+  .sidebar:not(.sidebar-open) {
+    pointer-events: none;
+  }
 }
 .nav-item {
   display: flex;

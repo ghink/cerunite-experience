@@ -19,6 +19,7 @@ const composables = 'layers/ui/app/composables/'
 export { rejection, renewalRequired, sessionEnded } from './test/api-failures.mjs'
 const sources = [
   ['inputValidity.ts'],
+  ['useCodeSelection.ts'],
   ['usePasswordPolicy.ts'],
   ['useAuthNavigation.ts'],
   ['useReauthentication.ts'],
@@ -36,6 +37,8 @@ const sources = [
   ['useLatestQuery.ts'],
   ['useRouteQuery.ts'],
   ['usePagedQuery.ts'],
+  ['../utils/displayDate.ts'],
+  ['../../../../apps/account/app/composables/useTokenInventory.ts'],
   ['useRouteTab.ts'],
   ['useListReturn.ts'],
   ['useFormDraft.ts'],

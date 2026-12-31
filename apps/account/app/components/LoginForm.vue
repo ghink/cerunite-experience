@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #403 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#403 -->
 <script setup lang="ts">
+// cspell:ignore color
 import type { CaptchaProof, MessageDeliveryAvailability, PublicConfig } from '@cerunite/sdk/api'
 /** 绑定账号标识符，该标识符由页面在步骤间保留 */
 const identifier = defineModel<string>('identifier', { required: true })
@@ -121,35 +121,34 @@ async function authenticate(current: () => boolean) {
   return sdk.call('postAuthLogin', { body })
 }
 
-/** 使用选定的登录方式登录，并以接受的结果继续流程 */
+/** 登录失败时只更新当前请求对应的表单 */
+async function rejectAttempt(failure: unknown, current: () => boolean) {
+  if (!current()) return
+  noteAlternative(failure)
+  if (method.value !== 'password') return
+  shaking.value = false
+  await nextTick()
+  if (current()) shaking.value = true
+}
+
+/** 已建立会话时核对页面归属，避免旧请求影响新表单 */
+async function finishAttempt(current: () => boolean) {
+  const owner = page.capture()
+  clearAlternative()
+  try {
+    const result = await authenticate(current)
+    if (result && (current() || (result.user && page.current(owner)))) await props.complete(result)
+  } catch (failure) {
+    await rejectAttempt(failure, current)
+    throw failure
+  } finally {
+    submitted.value = false
+  }
+}
+
+/** 使用选定的登录方式登录 */
 async function submit() {
-  // 登录请求可能跨过表单重置，普通结果跟随当前尝试，已建立的账号会话还要核对页面归属
-  await run(
-    () =>
-      guard.attempt(async (current) => {
-        const owner = page.capture()
-        clearAlternative()
-        try {
-          const result = await authenticate(current)
-          if (result && (current() || (result.user && page.current(owner))))
-            await props.complete(result)
-        } catch (failure) {
-          if (current()) {
-            noteAlternative(failure)
-            if (method.value === 'password') {
-              shaking.value = false
-              void nextTick(() => {
-                shaking.value = true
-              })
-            }
-          }
-          throw failure
-        } finally {
-          submitted.value = false
-        }
-      }),
-    focusRejected,
-  )
+  await run(() => guard.attempt(finishAttempt), focusRejected)
 }
 
 /** 返回焦点到被拒绝的登录方法所使用的输入界面 */
@@ -192,10 +191,6 @@ function onTabKeydown(event: KeyboardEvent) {
   void selectMethod(target, true)
 }
 
-/** 切换表单后，将焦点移到下一项需要填写或操作的控件 */
-async function switchMethod() {
-  await selectMethod(method.value === 'password' ? 'code' : 'password')
-}
 /** 说明如何将焦点移动到账号标识符上 */
 defineExpose({ focusIdentifier })
 </script>
@@ -234,7 +229,7 @@ defineExpose({ focusIdentifier })
         :tabindex="method === 'code' ? 0 : -1"
         @click="selectMethod('code')"
       >
-        {{ t('ui.code_or_link_sign_in_tab') }}
+        {{ delivery?.email.login ? t('ui.code_or_link_sign_in_tab') : t('ui.sms_sign_in_tab') }}
       </button>
     </div>
     <form
@@ -299,17 +294,6 @@ defineExpose({ focusIdentifier })
       </div>
       <FormFeedback :error="error" />
       <EntryAlternative :page="alternative" />
-      <button
-        v-if="codeAvailable"
-        type="button"
-        data-login-switch
-        class="sr-only"
-        aria-hidden="true"
-        tabindex="-1"
-        @click="switchMethod"
-      >
-        {{ method === 'password' ? t('ui.switch_to_code') : t('ui.switch_to_password') }}
-      </button>
       <div
         v-if="method === 'password'"
         class="flex flex-wrap items-center justify-end gap-3 text-xs"

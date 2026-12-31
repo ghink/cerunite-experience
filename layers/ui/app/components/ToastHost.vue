@@ -1,4 +1,3 @@
-<!-- Lucian UX/UI Prompt #435 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#435 -->
 <script setup lang="ts">
 const { t } = useLocale()
 const { items, dismiss, pause, resume } = useToasts()

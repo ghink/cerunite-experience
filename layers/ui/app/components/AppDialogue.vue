@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// cspell:ignore behavior
 /** 配置模态对话框的可访问名称和关闭方式 */
 const props = defineProps<{
   /** 标识命名此对话的标题 */

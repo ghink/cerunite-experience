@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #063 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#063 -->
 <script setup lang="ts">
+// cspell:ignore color
 import type { CaptchaProof, MessageDeliveryAvailability } from '@cerunite/sdk/api'
 /** 绑定成为新账号标识符的联系人 */
 const identifier = defineModel<string>('identifier', { required: true })
@@ -39,7 +39,7 @@ const { codeAvailable, canSendCode, contactLabel } = contact
 const progressStep = computed(() => {
   let step = 1
   if (identifier.value.trim() && challenge.value) step = 2
-  if (step >= 2 && code.value.trim() && displayName.value.trim()) step = 3
+  if (step >= 2 && isContactCode(code.value) && displayName.value.trim()) step = 3
   return step
 })
 

@@ -15,6 +15,7 @@ const composables = 'layers/ui/app/composables/'
 const components = 'apps/account/app/components/'
 const sources = [
   ['inputValidity.ts'],
+  ['useCodeSelection.ts'],
   ['usePasswordPolicy.ts'],
   ['useFeedback.ts', ['useFeedback']],
   ['useVerificationChallenge.ts'],

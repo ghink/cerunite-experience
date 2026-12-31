@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #269 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#269 -->
 <script setup lang="ts">
+// cspell:ignore color
 // cspell:ignore dialog
 const { t } = useLocale()
 const { pending, answer } = useConfirmation()

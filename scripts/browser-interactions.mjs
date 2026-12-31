@@ -819,6 +819,91 @@ async function countrySelectorFocus(identifier) {
   await until(`document.activeElement === ${outside}`)
 }
 
+/** 选择国家或地区列表的最后一项，验证滚动到底后未被卡片裁剪 */
+async function selectLastRegion(width) {
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  const button = 'document.querySelector("#contacts .calling-code-slot button")'
+  const last = 'Array.from(document.querySelectorAll("#contacts [data-selector-option]")).at(-1)'
+  // 区号按钮随手机号输入展开，等待布局和按钮都可点击
+  await until(`(() => {
+    const target = ${button}
+    if (!target || target.closest('[inert]') || target.parentElement.clientWidth < target.offsetWidth) return false
+    target.scrollIntoView({block:'center'})
+    const box=target.getBoundingClientRect()
+    return target.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2))
+  })()`)
+  await pointerClick(button)
+  await until(`${last} && !${last}.closest('[inert]')`)
+  const dial = await evaluate(`${last}.lastElementChild.textContent.trim()`)
+
+  // 只滚动菜单内部和窗口，保持卡片自身的位置不变
+  await evaluate(`(() => {
+    const option = ${last}
+    option.parentElement.scrollTop = option.parentElement.scrollHeight
+    window.scrollBy(0,option.getBoundingClientRect().top - 440)
+  })()`)
+  await until(`(() => {
+    const item=${last}
+    const rect=item.getBoundingClientRect()
+    return item.contains(document.elementFromPoint(rect.left+rect.width/2, rect.top+rect.height/2))
+  })()`)
+  await pointerClick(last)
+  await until(
+    `${button}.getAttribute('aria-expanded') === 'false' && ${button}.textContent.includes(${JSON.stringify(dial)})`,
+  )
+  await until(`!${last}`)
+}
+
+/** 在个人资料及登录安全页核对电话区号菜单 */
+async function contactRegionMenus() {
+  const original = publicConfig.message_delivery
+  const enabled = publicConfig.sms_enabled
+  try {
+    publicConfig.message_delivery = { email: { contact: true }, sms: { contact: true } }
+    publicConfig.sms_enabled = true
+    for (const page of ['profile', 'security']) {
+      await send('Page.navigate', { url: `${applicationURL}/${page}` })
+      const trigger = 'Array.from(document.querySelectorAll("#contacts dl button")).at(-1)'
+      await until(trigger)
+      await pointerClick(trigger)
+      const field = 'document.querySelector("#contacts input[name=identifier]")'
+      await until(field)
+      await input(field, '+8613800138000')
+      for (const width of [320, 1440, 390]) await selectLastRegion(width)
+    }
+  } finally {
+    publicConfig.message_delivery = original
+    publicConfig.sms_enabled = enabled
+  }
+}
+
+/** 按可见标签定位登录方式，指针操作同时验证遮挡和命中范围 */
+function loginTab(index) {
+  return `document.querySelectorAll('[role=tablist] [role=tab]')[${index}]`
+}
+
+/** 在窄屏和桌面布局中实际替换第三位，确保光标与格子吻合 */
+async function replaceDigit(field, boxes) {
+  for (const width of [1440, 390]) {
+    await send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height: 844,
+      deviceScaleFactor: 1,
+      mobile: false,
+    })
+    await input(field, '123456')
+    await until(`${field}.value === '123456'`)
+    await pointerClick(`document.querySelectorAll('${boxes}')[2]`)
+    await send('Input.insertText', { text: '9' })
+    assert.equal(await evaluate(`${field}.value`), '129456')
+  }
+}
+
 /** 从后台保存首选方式，再用新打开的登录页检查默认表单和切换按钮 */
 async function preferredSignInJourney() {
   await send('Page.navigate', { url: `${applicationURL}/admin/settings?ui_locales=zh-CN` })
@@ -832,13 +917,11 @@ async function preferredSignInJourney() {
 
   await send('Page.navigate', { url: `${applicationURL}/login?ui_locales=zh-CN` })
   const password = "document.querySelector('input[autocomplete=current-password]')"
-  await until(
-    "document.querySelector('[data-login-switch]')?.textContent.trim() === '使用密码登录'",
-  )
+  await until(`${loginTab(1)}?.getAttribute('aria-selected') === 'true'`)
   assert.equal(await evaluate(`!!${password}`), false)
-  await click('使用密码登录')
+  await pointerClick(loginTab(0))
   await until(password)
-  await click('使用验证码登录')
+  await pointerClick(loginTab(1))
   await until(`!${password}`)
 }
 
@@ -860,6 +943,7 @@ async function checkBrandLogo(split = false) {
       ]
     })()`,
   )
+
   assert.ok(width > 100)
   assert.ok(height > 0)
   if (split) assert.equal(total, 1)
@@ -942,6 +1026,7 @@ async function submitPasswordReplacement(password) {
 async function submitSecondFactor() {
   const factor = "document.querySelector('input[autocomplete=one-time-code]')"
   await until(factor)
+  await replaceDigit(factor, '.u406-mfa-box')
   await input(factor, '123456')
   heldPath = '/auth/mfa'
   heldMethod = 'POST'
@@ -958,7 +1043,7 @@ async function signInGuidance() {
   await send('Page.navigate', { url: `${applicationURL}/login?ui_locales=zh-CN` })
   const account = 'document.querySelector(\'input[aria-label="用户名、邮箱或手机号"]\')'
   await until(account)
-  await click('使用验证码登录')
+  await pointerClick(loginTab(1))
   const contact = 'document.querySelector(\'input[aria-label="电子邮箱"]\')'
   const code = "document.querySelector('input[autocomplete=one-time-code]')"
   const request =
@@ -997,6 +1082,13 @@ async function signInGuidance() {
   )
   assert.equal(await evaluate(`${submit}.disabled`), false)
   assert.equal(await evaluate(alertShown('请先获取验证码。')), false)
+
+  // 缺位和非数字输入都不允许提交
+  for (const value of ['12', 'abc123']) {
+    await input(code, value)
+    assert.equal(await evaluate(`${code}.checkValidity()`), false)
+  }
+  await replaceDigit(code, '.u406-b')
 }
 
 /** 验证安全注册是否保留 OIDC 和设备请求，但不进行批准 */
@@ -1200,7 +1292,7 @@ async function temporaryPasswordDelivery() {
   assert.equal(await evaluate(`${issued}.value`), 'second-synthetic-browser-password')
   assert.equal(await evaluate(`${password}.value`), '')
   await click('已保存，关闭')
-  await click('仍要关闭')
+  await click('确认关闭')
   await until(`!${issued}`)
 }
 
@@ -1212,7 +1304,7 @@ async function oneTimeCredentialDelivery() {
   ]) {
     await send('Page.navigate', { url: `${applicationURL}${page.path}` })
     if (page.modal) {
-      await until("document.querySelector('[data-open-create-token]')")
+      await until("document.querySelector('[data-open-create-token]:enabled')")
       await evaluate("document.querySelector('[data-open-create-token]').click()")
     }
     const field = labelledInput(page.name)
@@ -1228,6 +1320,7 @@ async function oneTimeCredentialDelivery() {
     const original = await evaluate(`${secret}.value`)
 
     assert.ok(original.startsWith('synthetic-'))
+    // 凭据明文还在展示时禁止重复创建
     const triggerSelector = page.modal
       ? "document.querySelector('[data-open-create-token]')"
       : `Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(page.create)})`
@@ -1243,7 +1336,7 @@ async function oneTimeCredentialDelivery() {
     assert.equal(await evaluate('window.location.pathname'), page.path)
     assert.equal(await evaluate(`${secret}.value`), original)
     await click('已保存，关闭')
-    await click('仍要关闭')
+    await click('确认关闭')
     await until(`!${secret}`)
     await evaluate('document.querySelector("a[href=\\"/profile\\"]").click()')
     await until('window.location.pathname === "/profile"')
@@ -1254,9 +1347,9 @@ async function oneTimeCredentialDelivery() {
 async function passwordLength() {
   await send('Page.navigate', { url: applicationURL + '/security' })
   await until("document.querySelector('section[aria-labelledby=security-password-title] summary')")
-  await evaluate(
-    "(() => { const d = document.querySelector('section[aria-labelledby=security-password-title] details'); if (d && !d.open) d.querySelector('summary')?.click() })()",
-  )
+  const editor =
+    "document.querySelector('section[aria-labelledby=security-password-title] details')"
+  if (!(await evaluate(`${editor}.open`))) await pointerClick(`${editor}.querySelector('summary')`)
   const field = "document.querySelector('input[autocomplete=new-password]')"
   await until(field)
   const minimum = publicConfig.password_min_length
@@ -1383,7 +1476,7 @@ async function initialPasswordCollection() {
   assert.equal(await evaluate('window.location.pathname'), '/admin/users')
   assert.equal(await evaluate(`${secret}.value`), 'synthetic-created-password')
   await click('已保存，关闭')
-  await click('仍要关闭')
+  await click('确认关闭')
   await until(`!${secret}`)
 
   // 对从账号详细信息中颁发的密码应用相同的集合保护机制
@@ -1411,7 +1504,7 @@ async function initialPasswordCollection() {
   await until(() => prompts.length > resetPrompts)
   assert.equal(await evaluate(`${secret}.value`), 'synthetic-reset-password')
   await click('已保存，关闭')
-  await click('仍要关闭')
+  await click('确认关闭')
   await until(`!${secret}`)
 }
 
@@ -1840,6 +1933,7 @@ try {
   await signInGuidance()
   await pendingAuthorisationReturn()
   await personalProfileDeparture()
+  await contactRegionMenus()
   await preferredSignInJourney()
   assert.deepEqual(failures, [])
   process.stdout.write('Browser account and administration interaction checks passed\n')

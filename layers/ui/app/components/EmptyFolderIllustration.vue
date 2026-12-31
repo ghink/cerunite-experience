@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #440 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#440 -->
 <script setup lang="ts">
+// cspell:ignore color
 /** 接收空状态标题和辅助说明 */
 defineProps<{ title?: string; description: string }>()
 </script>

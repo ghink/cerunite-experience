@@ -296,3 +296,23 @@ export function usePagedQuery<
     reset,
   }
 }
+
+/** 需要跨页筛选或确认批量操作时，按首次读取的总数收集记录并按标识去重 */
+export async function collectPages<Item extends { id: string }>(
+  read: (page: number) => Promise<PagedResult<Item>>,
+  signal: AbortSignal,
+): Promise<Item[]> {
+  const first = await read(1)
+  if (first.page_size <= 0) throw ErrQueryFailed
+  const count = Math.ceil(first.total / first.page_size)
+  const items = new Map(first.items.map((item) => [item.id, item]))
+
+  // 所有页面成功后才交给调用者，不能把读取失败当成没有匹配项
+  for (let page = 2; page <= count; page++) {
+    signal.throwIfAborted()
+    const next = await read(page)
+    if (next.page !== page) throw ErrQueryFailed
+    for (const item of next.items) items.set(item.id, item)
+  }
+  return Array.from(items.values())
+}

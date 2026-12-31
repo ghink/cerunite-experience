@@ -121,9 +121,14 @@ export function useContactCode(
 
   /** 拒绝在请求代码之前进行的提交，并将焦点转移到请求控制上 */
   function required() {
-    if (challenge.value) return
-    field.value?.focusRequest()
-    throw ErrVerificationCodeNotRequested
+    if (!challenge.value) {
+      field.value?.focusRequest()
+      throw ErrVerificationCodeNotRequested
+    }
+    if (!isContactCode(code.value)) {
+      field.value?.focus()
+      throw ErrVerificationCodeInvalid
+    }
   }
 
   return {

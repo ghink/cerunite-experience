@@ -44,7 +44,7 @@ test('contact edits invalidate pending deliveries and only the current identifie
     assert.equal(state.resend.remaining.value, 60)
     await state.sendContact()
     assert.equal(requests.length, 2)
-    state.code.value = 'current-code'
+    state.code.value = '123456'
 
     // 当替换投递被拒绝时，保留原始凭证
     workspace.advance(61)
@@ -52,12 +52,12 @@ test('contact edits invalidate pending deliveries and only the current identifie
     requests[2].reject(Object.assign(new Error('delivery unavailable'), { status: 429 }))
     await resend
     assert.equal(state.challenge.value, 'second-challenge')
-    assert.equal(state.code.value, 'current-code')
+    assert.equal(state.code.value, '123456')
 
     const saved = state.saveContact()
     assert.deepEqual(requests[3].body, {
       challenge_id: 'second-challenge',
-      code: 'current-code',
+      code: '123456',
     })
     requests[3].resolve({ ok: true })
     await saved

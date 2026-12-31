@@ -1,4 +1,3 @@
-<!-- Lucian UX/UI Prompt #064 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#064 -->
 <script setup lang="ts">
 import type { CaptchaProof } from '@cerunite/sdk/api'
 /** 接收输入的联系人信息、链接的用途以及页面的人工验证结果 */

@@ -1,5 +1,5 @@
-<!-- Lucian UX/UI Prompt #226 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#226 -->
 <script setup lang="ts">
+// cspell:ignore color
 const { t } = useLocale()
 const { branding, name: brand, tagline } = useBranding()
 const { data: publicConfig } = usePublicConfig()
@@ -36,6 +36,14 @@ function updateRect() {
   cachedRect = root.value ? root.value.getBoundingClientRect() : null
 }
 
+/** 读取设备宽度与减弱动画偏好，后续监听器沿用这两条条件 */
+function observeMotion() {
+  motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  desktopQuery = window.matchMedia('(min-width: 1024px)')
+  reduceMotion = motionQuery.matches
+  desktop = desktopQuery.matches
+}
+
 onMounted(() => {
   const el = root.value
   const cv = canvas.value
@@ -43,12 +51,7 @@ onMounted(() => {
   const cx = cv.getContext('2d')
   if (!cx) return
 
-  motionQuery =
-    typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null
-  desktopQuery = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)') : null
-  reduceMotion = Boolean(motionQuery?.matches)
-  desktop = Boolean(desktopQuery?.matches)
-
+  observeMotion()
   const cell = 40
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   const palette = ['45,212,191', '56,189,248', '110,231,183']
@@ -59,6 +62,7 @@ onMounted(() => {
   let last = 0
   let visible = true
 
+  /** 停止动画，保留画布上的最后一帧 */
   function stop() {
     if (raf) {
       cancelAnimationFrame(raf)
@@ -66,6 +70,7 @@ onMounted(() => {
     }
   }
 
+  /** 同步像素密度，小屏幕不分配画布缓冲区 */
   function size() {
     if (!el || !cv || !cx) return
     updateRect()
@@ -81,12 +86,13 @@ onMounted(() => {
     cx.setTransform(dpr, 0, 0, dpr, 0, 0)
   }
 
+  /** 随机选择网格线和光束方向 */
   function spawn() {
     const v = Math.random() < 0.5
     const maxLines = Math.max(2, Math.floor((v ? width : height) / cell) - 1)
     const line = (1 + Math.floor(Math.random() * maxLines)) * cell - 1
     const dir = Math.random() < 0.5 ? 1 : -1
-    const color = palette[Math.floor(Math.random() * palette.length)] ?? '45,212,191'
+    const colour = palette[Math.floor(Math.random() * palette.length)] ?? '45,212,191'
     beams.push({
       v,
       l: line,
@@ -94,10 +100,11 @@ onMounted(() => {
       d: dir,
       sp: 110 + Math.random() * 80,
       len: 70 + Math.random() * 60,
-      c: color,
+      c: colour,
     })
   }
 
+  /** 绘制光束渐变和前端的亮点 */
   function draw() {
     if (!cx || !desktop) return
     cx.clearRect(0, 0, width, height)
@@ -115,6 +122,8 @@ onMounted(() => {
       cx.moveTo(x0 + 0.5, y0 + 0.5)
       cx.lineTo(x1 + 0.5, y1 + 0.5)
       cx.stroke()
+
+      // 光点的阴影只作用于本次填充
       cx.fillStyle = `rgba(${b.c},1)`
       cx.shadowColor = `rgba(${b.c},1)`
       cx.shadowBlur = 8
@@ -125,6 +134,7 @@ onMounted(() => {
     }
   }
 
+  /** 按经过的时间移动光束并淘汰移出画面的光束 */
   function frame(now: number) {
     raf = 0
     if (!el?.isConnected || !visible || !desktop || reduceMotion) return
@@ -144,6 +154,7 @@ onMounted(() => {
     raf = requestAnimationFrame(frame)
   }
 
+  /** 根据可见性、视口宽度和减弱动画偏好启停绘制 */
   function run() {
     if (!desktop || reduceMotion || !visible) {
       stop()
@@ -164,32 +175,38 @@ onMounted(() => {
     }
   }
 
-  onDesktopChange = (event: MediaQueryListEvent) => {
-    desktop = event.matches
-    size()
-    run()
-  }
-  onMotionChange = (event: MediaQueryListEvent) => {
-    reduceMotion = event.matches
-    run()
-  }
-
-  desktopQuery?.addEventListener('change', onDesktopChange)
-  motionQuery?.addEventListener('change', onMotionChange)
-  window.addEventListener('scroll', updateRect, { passive: true })
-
-  size()
-  if ('ResizeObserver' in window) {
-    resizeObserver = new ResizeObserver(size)
-    resizeObserver.observe(el)
-  }
-  if ('IntersectionObserver' in window) {
-    intersectionObserver = new IntersectionObserver((entries) => {
-      visible = Boolean(entries[0]?.isIntersecting)
+  /** 观察容器尺寸和可见性，离开视口时暂停绘制 */
+  function observePanel(element: HTMLElement) {
+    // 在挂载期监听媒体条件和可见区域变化
+    onDesktopChange = (event: MediaQueryListEvent) => {
+      desktop = event.matches
+      size()
       run()
-    })
-    intersectionObserver.observe(el)
+    }
+    onMotionChange = (event: MediaQueryListEvent) => {
+      reduceMotion = event.matches
+      run()
+    }
+
+    desktopQuery?.addEventListener('change', onDesktopChange)
+    motionQuery?.addEventListener('change', onMotionChange)
+    window.addEventListener('scroll', updateRect, { passive: true })
+
+    size()
+    if ('ResizeObserver' in window) {
+      resizeObserver = new ResizeObserver(size)
+      resizeObserver.observe(element)
+    }
+    if ('IntersectionObserver' in window) {
+      intersectionObserver = new IntersectionObserver((entries) => {
+        visible = Boolean(entries[0]?.isIntersecting)
+        run()
+      })
+      intersectionObserver.observe(element)
+    }
   }
+
+  observePanel(el)
   run()
 })
 
